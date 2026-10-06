@@ -256,3 +256,8 @@ async def get_model_metadata():
     current_predictor = get_predictor()
     return current_predictor.metadata
 
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run("app:app", host="0.0.0.0", port=8000, reload=False)
+
