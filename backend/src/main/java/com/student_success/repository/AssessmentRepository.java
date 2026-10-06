@@ -1,0 +1,13 @@
+package com.student_success.repository;
+
+import com.student_success.entity.Assessment;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+
+@Repository
+public interface AssessmentRepository extends JpaRepository<Assessment, Long> {
+    List<Assessment> findByStudentIdOrderByDateDesc(Long studentId);
+    List<Assessment> findByStudentIdAndCategory(Long studentId, String category);
+}
