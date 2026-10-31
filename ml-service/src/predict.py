@@ -1,83 +1,109 @@
-"""Prediction Service for Academic Performance & Placement Readiness.
+"""Inference Service for Academic Forecasting, Placement Readiness, and Student Personas.
 
 Student Success Platform - ML Microservice
+
+This module manages loaded scikit-learn models:
+1. Academic Performance Pipeline (Ridge or Polynomial Ridge)
+2. Placement Qualification Pipeline (Support Vector Machine or Random Forest)
+3. Student Cohort & Anomaly Model (Hierarchical Tiers + DBSCAN Density Outlier Detection)
 """
 
 import json
 import logging
 from pathlib import Path
-from typing import Dict, Any, Optional
-
-import joblib
+from typing import Any, Dict, List, Optional
 import numpy as np
 import pandas as pd
 
-from src.preprocessing import FEATURE_COLUMNS, format_input_features
+from src.preprocessing import FEATURE_COLUMNS, parse_student_feature_payload
 
 logger = logging.getLogger("ml_service.predict")
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-MODELS_DIR = BASE_DIR / "models"
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+MODELS_DIR = PROJECT_ROOT / "models"
 ACADEMIC_MODEL_PATH = MODELS_DIR / "academic_model_v1.joblib"
 PLACEMENT_MODEL_PATH = MODELS_DIR / "placement_model_v1.joblib"
-METADATA_PATH = MODELS_DIR / "metadata.json"
+CLUSTERING_MODEL_PATH = MODELS_DIR / "clustering_model_v1.joblib"
+BENCHMARKS_JSON_PATH = MODELS_DIR / "model_benchmarks.json"
 
 
 class StudentSuccessPredictor:
-    """Predictor service managing serialized scikit-learn pipelines with explainability."""
+    """Production predictor managing trained pipelines and providing human-readable explanations."""
 
     def __init__(
         self,
         academic_model_path: Path = ACADEMIC_MODEL_PATH,
         placement_model_path: Path = PLACEMENT_MODEL_PATH,
-        metadata_path: Path = METADATA_PATH,
+        clustering_model_path: Path = CLUSTERING_MODEL_PATH,
+        benchmarks_path: Path = BENCHMARKS_JSON_PATH,
     ):
         self.academic_model_path = academic_model_path
         self.placement_model_path = placement_model_path
-        self.metadata_path = metadata_path
+        self.clustering_model_path = clustering_model_path
+        self.benchmarks_path = benchmarks_path
 
         self.academic_pipeline = None
         self.placement_pipeline = None
-        self.academic_version = "academic-rf-v1.0"
-        self.placement_version = "placement-rf-v1.0"
-        self.metadata: Dict[str, Any] = {}
+        self.clustering_artifact = None
 
+        self.academic_version = "academic-ridge-poly-v1.0"
+        self.placement_version = "placement-rf-v1.0"
+        self.academic_model_type = "Polynomial Ridge Regression"
+        self.placement_model_type = "Random Forest Classifier"
+
+        self.benchmarks_data: Dict[str, Any] = {}
         self.load_models()
 
     def load_models(self) -> None:
-        """Load serialized models and metadata into memory."""
-        if self.metadata_path.exists():
-            try:
-                with open(self.metadata_path, "r", encoding="utf-8") as f:
-                    self.metadata = json.load(f)
-                    self.academic_version = self.metadata.get("academic_prediction", {}).get(
-                        "model_version", self.academic_version
-                    )
-                    self.placement_version = self.metadata.get("placement_prediction", {}).get(
-                        "model_version", self.placement_version
-                    )
-            except Exception as ex:
-                logger.warning("Failed to load metadata from %s: %s", self.metadata_path, ex)
+        """Load trained models and benchmark records from disk into memory."""
+        import joblib
 
+        # 1. Load benchmark record
+        if self.benchmarks_path.exists():
+            try:
+                with open(self.benchmarks_path, "r", encoding="utf-8") as f:
+                    self.benchmarks_data = json.load(f)
+                    self.academic_version = self.benchmarks_data.get(
+                        "category_1_academic_regression", {}
+                    ).get("selected_winner", self.academic_version)
+                    self.placement_version = self.benchmarks_data.get(
+                        "category_2_placement_classification", {}
+                    ).get("selected_winner", self.placement_version)
+            except Exception as ex:
+                logger.warning("Could not read benchmarks JSON: %s", ex)
+
+        # 2. Load Academic Pipeline
         if self.academic_model_path.exists():
             try:
                 self.academic_pipeline = joblib.load(self.academic_model_path)
-                logger.info("Academic pipeline loaded successfully from '%s'.", self.academic_model_path)
+                logger.info("Academic pipeline successfully loaded from '%s'.", self.academic_model_path)
             except Exception as ex:
-                logger.error("Error loading academic pipeline: %s", ex)
+                logger.error("Failed loading academic pipeline: %s", ex)
                 self.academic_pipeline = None
         else:
-            logger.warning("Academic model artifact not found at '%s'. Run train.py first.", self.academic_model_path)
+            logger.warning("Academic model artifact not found at '%s'.", self.academic_model_path)
 
+        # 3. Load Placement Pipeline
         if self.placement_model_path.exists():
             try:
                 self.placement_pipeline = joblib.load(self.placement_model_path)
-                logger.info("Placement pipeline loaded successfully from '%s'.", self.placement_model_path)
+                logger.info("Placement pipeline successfully loaded from '%s'.", self.placement_model_path)
             except Exception as ex:
-                logger.error("Error loading placement pipeline: %s", ex)
+                logger.error("Failed loading placement pipeline: %s", ex)
                 self.placement_pipeline = None
         else:
-            logger.warning("Placement model artifact not found at '%s'. Run train.py first.", self.placement_model_path)
+            logger.warning("Placement model artifact not found at '%s'.", self.placement_model_path)
+
+        # 4. Load Clustering Artifact
+        if self.clustering_model_path.exists():
+            try:
+                self.clustering_artifact = joblib.load(self.clustering_model_path)
+                logger.info("Clustering artifact successfully loaded from '%s'.", self.clustering_model_path)
+            except Exception as ex:
+                logger.error("Failed loading clustering artifact: %s", ex)
+                self.clustering_artifact = None
+        else:
+            logger.warning("Clustering artifact not found at '%s'.", self.clustering_model_path)
 
     @property
     def is_academic_ready(self) -> bool:
@@ -87,115 +113,213 @@ class StudentSuccessPredictor:
     def is_placement_ready(self) -> bool:
         return self.placement_pipeline is not None
 
-    def predict_academic(self, raw_input: Dict[str, Any]) -> Dict[str, Any]:
-        """Generate next-semester CGPA prediction with explainability and confidence assessment."""
-        input_df = format_input_features(raw_input)
+    @property
+    def is_clustering_ready(self) -> bool:
+        return self.clustering_artifact is not None
 
-        prev_cgpa = float(input_df["previous_cgpa"].iloc[0])
-        attendance = float(input_df["attendance_pct"].iloc[0])
-        internal = float(input_df["internal_avg"].iloc[0])
-        dsa = float(input_df["dsa_score"].iloc[0])
-        dbms = float(input_df["dbms_score"].iloc[0])
+    # =================================================================
+    # Academic Forecast
+    # =================================================================
 
-        attributions = {
-            "Previous CGPA": round((prev_cgpa - 7.5) * 0.70, 2),
-            "Attendance": round((attendance - 80.0) * 0.015, 2),
-            "Internal Marks": round((internal - 70.0) * 0.025, 2),
-            "DSA Assessment": round((dsa - 65.0) * 0.010, 2),
-            "DBMS Assessment": round((dbms - 65.0) * 0.010, 2),
+    def predict_academic(self, raw_payload: Dict[str, Any]) -> Dict[str, Any]:
+        """Generate next-semester CGPA prediction with advisor explanation.
+
+        Strictly maintains Spring Boot PredictionResponseDto contract:
+        {
+            "prediction": float,
+            "modelVersion": str,
+            "confidenceNote": str
         }
-        top_pos = max(attributions, key=attributions.get) if any(v > 0 for v in attributions.values()) else None
-        top_neg = min(attributions, key=attributions.get) if any(v < 0 for v in attributions.values()) else None
+        """
+        input_df = parse_student_feature_payload(raw_payload)
 
         if not self.is_academic_ready:
-            pred_cgpa = min(10.0, max(0.0, 0.70 * prev_cgpa + 0.030 * internal))
+            # Fallback heuristic calculation if models are offline
+            prev_cgpa = float(input_df["previous_cgpa"].iloc[0])
+            internal_avg = float(input_df["internal_avg"].iloc[0])
+            fallback_cgpa = min(10.0, max(0.0, 0.70 * prev_cgpa + 0.030 * internal_avg))
             return {
-                "prediction": round(pred_cgpa, 2),
+                "prediction": round(fallback_cgpa, 2),
                 "modelVersion": "academic-baseline-heuristic-v1",
-                "confidenceNote": "ML model artifact not loaded; evaluated via calibrated baseline heuristic.",
-                "featureAttributions": attributions,
-                "topPositiveDriver": top_pos,
-                "topNegativeDriver": top_neg,
+                "confidenceNote": "ML service in heuristic fallback mode; model training pending.",
+                "modelType": "Baseline Heuristic",
             }
 
-        raw_pred = self.academic_pipeline.predict(input_df)[0]
-        clamped_cgpa = float(np.clip(raw_pred, 0.0, 10.0))
-        predicted_value = round(clamped_cgpa, 2)
+        raw_prediction = float(self.academic_pipeline.predict(input_df)[0])
+        bounded_prediction = round(float(np.clip(raw_prediction, 0.0, 10.0)), 2)
 
-        delta = predicted_value - prev_cgpa
+        # Human-readable confidence notes
+        prev_cgpa = float(input_df["previous_cgpa"].iloc[0])
+        attendance = float(input_df["attendance_pct"].iloc[0])
+        cgpa_delta = bounded_prediction - prev_cgpa
+
         if attendance < 75.0:
-            confidence_note = f"Moderate confidence: Low attendance ({attendance:.1f}%) introduces performance volatility."
-        elif abs(delta) > 1.2:
-            confidence_note = f"Moderate confidence: Substantial trajectory shift predicted ({delta:+.2f} CGPA)."
+            confidence_note = (
+                f"Moderate confidence: Attendance is below mandatory threshold ({attendance:.1f}%); "
+                f"risk of attendance shortage penalty."
+            )
+        elif abs(cgpa_delta) > 1.20:
+            direction = "improvement" if cgpa_delta > 0 else "decline"
+            confidence_note = (
+                f"Moderate confidence: Substantial trajectory {direction} predicted ({cgpa_delta:+.2f} CGPA)."
+            )
         else:
-            confidence_note = "High confidence: Feature profile aligns closely with normative training distribution."
+            confidence_note = "High confidence: Feature profile aligns with normative academic distribution."
 
         return {
-            "prediction": predicted_value,
+            "prediction": bounded_prediction,
             "modelVersion": self.academic_version,
             "confidenceNote": confidence_note,
-            "featureAttributions": attributions,
-            "topPositiveDriver": top_pos,
-            "topNegativeDriver": top_neg,
+            "modelType": self.academic_model_type,
         }
 
-    def predict_placement(self, raw_input: Dict[str, Any]) -> Dict[str, Any]:
-        """Estimate student placement readiness score and class probability with explainability."""
-        input_df = format_input_features(raw_input)
+    # =================================================================
+    # Placement Readiness
+    # =================================================================
 
-        prev_cgpa = float(input_df["previous_cgpa"].iloc[0])
-        dsa = float(input_df["dsa_score"].iloc[0])
-        dbms = float(input_df["dbms_score"].iloc[0])
-        projects = float(input_df["projects_count"].iloc[0])
-        internships = float(input_df["internship_months"].iloc[0])
+    def predict_placement(self, raw_payload: Dict[str, Any]) -> Dict[str, Any]:
+        """Estimate career placement readiness score (0-100) and qualification tier.
 
-        plac_attributions = {
-            "Academic CGPA": round((prev_cgpa - 7.0) * 8.0, 1),
-            "DSA Diagnostic": round((dsa - 60.0) * 0.40, 1),
-            "DBMS Diagnostic": round((dbms - 60.0) * 0.25, 1),
-            "Project Portfolio": round((projects - 1) * 6.0, 1),
-            "Industry Internship": round(internships * 5.0, 1),
+        Strictly maintains Spring Boot PredictionResponseDto compatibility:
+        {
+            "prediction": float (readiness score: 0.00 - 100.00),
+            "modelVersion": str,
+            "confidenceNote": str,
+            "placementProbability": float,
+            "readinessCategory": str,
+            "topPredictors": list
         }
-        top_pos = max(plac_attributions, key=plac_attributions.get) if any(v > 0 for v in plac_attributions.values()) else None
-        top_neg = min(plac_attributions, key=plac_attributions.get) if any(v < 0 for v in plac_attributions.values()) else None
+        """
+        input_df = parse_student_feature_payload(raw_payload)
 
         if not self.is_placement_ready:
-            score = (prev_cgpa * 5.0) + (dsa * 0.25) + (dbms * 0.15) + (projects * 3.0) + (internships * 4.0)
-            readiness = min(100.0, max(0.0, score))
+            # Fallback heuristic calculation
+            prev_cgpa = float(input_df["previous_cgpa"].iloc[0])
+            dsa = float(input_df["dsa_score"].iloc[0])
+            dbms = float(input_df["dbms_score"].iloc[0])
+            projects = float(input_df["projects_count"].iloc[0])
+            internships = float(input_df["internship_months"].iloc[0])
+            fallback_score = min(100.0, max(0.0, prev_cgpa * 5.0 + dsa * 0.25 + dbms * 0.15 + projects * 3.0 + internships * 4.0))
             return {
-                "prediction": round(readiness, 2),
+                "prediction": round(fallback_score, 2),
                 "modelVersion": "placement-baseline-heuristic-v1",
-                "confidenceNote": "ML model artifact not loaded; evaluated via calibrated baseline heuristic.",
-                "placementProbability": round(readiness / 100.0, 4),
+                "confidenceNote": "ML service in heuristic fallback mode; model training pending.",
+                "placementProbability": round(fallback_score / 100.0, 4),
                 "readinessCategory": "Moderate",
-                "featureAttributions": plac_attributions,
-                "topPositiveDriver": top_pos,
-                "topNegativeDriver": top_neg,
+                "topPredictors": [],
             }
 
-        prob_cleared = float(self.placement_pipeline.predict_proba(input_df)[0][1])
-        readiness_score = round(prob_cleared * 100.0, 2)
+        # Predict probability from winning model
+        probability_cleared = float(self.placement_pipeline.predict_proba(input_df)[0][1])
+        readiness_score = round(probability_cleared * 100.0, 2)
 
-        if readiness_score >= 80.0:
+        # Human-readable readiness categories
+        if readiness_score >= 75.0:
             category = "High Placement Readiness"
-            confidence_note = "Excellent candidacy: High technical scores, solid projects, and competitive academic baseline."
-        elif readiness_score >= 60.0:
+            confidence_note = "Strong candidate: High technical proficiency and verified hands-on project depth."
+        elif readiness_score >= 55.0:
             category = "Moderate Placement Readiness"
-            confidence_note = "Good candidacy: Meets core criteria; additional mock assessments recommended."
+            confidence_note = "Good baseline: Meets core technical standards; recommend mock interview practice."
         elif readiness_score >= 40.0:
             category = "Developing Readiness"
             confidence_note = "Action required: Recommend strengthening DSA skills and completing practical portfolio projects."
         else:
-            category = "High Priority Intervention"
-            confidence_note = "Critical attention needed: Prioritize diagnostic tutoring, remedial DSA/DBMS labs, and faculty mentoring."
+            category = "Priority Advising Intervention"
+            confidence_note = "Critical attention needed: Schedule diagnostic tutoring and practical lab mentoring."
+
+        # Extract top predictive features if Random Forest is deployed
+        top_predictors = []
+        try:
+            classifier = self.placement_pipeline.named_steps.get("classifier")
+            if hasattr(classifier, "feature_importances_"):
+                importances = list(zip(FEATURE_COLUMNS, classifier.feature_importances_))
+                importances.sort(key=lambda x: x[1], reverse=True)
+                top_predictors = [f"{feat} ({weight:.1%})" for feat, weight in importances[:3]]
+        except Exception:
+            pass
 
         return {
             "prediction": readiness_score,
             "modelVersion": self.placement_version,
             "confidenceNote": confidence_note,
-            "placementProbability": round(prob_cleared, 4),
+            "placementProbability": round(probability_cleared, 4),
             "readinessCategory": category,
-            "featureAttributions": plac_attributions,
-            "topPositiveDriver": top_pos,
-            "topNegativeDriver": top_neg,
+            "topPredictors": top_predictors,
+        }
+
+    # =================================================================
+    # Cohort Discovery & Anomaly Detection
+    # =================================================================
+
+    def predict_cohort(self, raw_payload: Dict[str, Any]) -> Dict[str, Any]:
+        """Assign student to an unsupervised advising tier and evaluate anomaly status.
+
+        Outputs:
+        {
+            "hierarchicalTier": str,
+            "isAnomaly": bool,
+            "dbscanCluster": int,
+            "advisingActionPlan": str
+        }
+        """
+        input_df = parse_student_feature_payload(raw_payload)
+
+        if not self.is_clustering_ready:
+            return {
+                "hierarchicalTier": "Standard Advising Cohort",
+                "isAnomaly": False,
+                "dbscanCluster": 0,
+                "advisingActionPlan": "General periodic academic counseling.",
+            }
+
+        preprocessor = self.clustering_artifact["preprocessor"]
+        hier_centroids = self.clustering_artifact["hierarchical_centroids"]
+        hier_tier_mapping = self.clustering_artifact["hierarchical_tier_mapping"]
+        dbscan_centroids = self.clustering_artifact.get("dbscan_centroids", {})
+        dbscan_eps = self.clustering_artifact.get("dbscan_eps", 1.35)
+
+        # Standardize query vector
+        x_scaled = preprocessor.transform(input_df)[0]
+
+        # 1. Hierarchical Progression Tier (Closest centroid)
+        best_cluster_id = None
+        min_distance = float("inf")
+        for cluster_id, centroid_coords in hier_centroids.items():
+            dist = float(np.linalg.norm(x_scaled - np.array(centroid_coords)))
+            if dist < min_distance:
+                min_distance = dist
+                best_cluster_id = int(cluster_id)
+
+        tier_info = hier_tier_mapping.get(best_cluster_id, {})
+        tier_name = tier_info.get("tier_name", f"Cluster {best_cluster_id}")
+
+    # Action plan mapping
+        if "Tier 1" in tier_name:
+            action_plan = "Fast-track for Tier-1 company mock technical interviews and hackathon leadership."
+        elif "Tier 2" in tier_name:
+            action_plan = "Encourage building full-stack portfolio projects and advanced algorithmic prep."
+        elif "Tier 3" in tier_name:
+            action_plan = "Bridge internal examination theory gap while maintaining practical strengths."
+        else:
+            action_plan = "Schedule mandatory weekly faculty counseling and diagnostic lab remediation."
+
+        # 2. DBSCAN Anomaly Detection (Is distance to any dense cluster core > eps?)
+        is_anomaly = True
+        closest_dbscan_cluster = -1
+        if dbscan_centroids:
+            for cluster_id, centroid_coords in dbscan_centroids.items():
+                dist = float(np.linalg.norm(x_scaled - np.array(centroid_coords)))
+                if dist <= dbscan_eps * 1.30:  # Within neighborhood boundary
+                    is_anomaly = False
+                    closest_dbscan_cluster = cluster_id
+                    break
+
+        if is_anomaly:
+            action_plan += " [ALERT: Statistical anomaly detected - unusual trajectory discordance.]"
+
+        return {
+            "hierarchicalTier": tier_name,
+            "isAnomaly": is_anomaly,
+            "dbscanCluster": closest_dbscan_cluster,
+            "advisingActionPlan": action_plan,
         }
