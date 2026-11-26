@@ -2,12 +2,11 @@ import React from 'react';
 
 /**
  * Clean SVG Trend Chart for semester CGPA progression.
- * Automatically scales data points and renders points, line, gradient area, and semester axis.
  */
 export default function TrendChart({ data = [], height = 180 }) {
   if (!data || data.length === 0) {
     return (
-      <div className="h-44 flex items-center justify-center text-slate-500 text-xs italic">
+      <div className="h-44 flex items-center justify-center text-[#52525B] text-xs">
         No academic history points recorded yet.
       </div>
     );
@@ -17,8 +16,7 @@ export default function TrendChart({ data = [], height = 180 }) {
   const paddingX = 40;
   const paddingY = 24;
   const width = 500;
-  
-  // Calculate min and max CGPA with a margin
+
   const cgpaValues = sorted.map((d) => parseFloat(d.cgpa));
   const minCgpa = Math.max(0, Math.floor((Math.min(...cgpaValues) - 0.5) * 2) / 2);
   const maxCgpa = Math.min(10, Math.ceil((Math.max(...cgpaValues) + 0.5) * 2) / 2);
@@ -57,8 +55,8 @@ export default function TrendChart({ data = [], height = 180 }) {
       >
         <defs>
           <linearGradient id="cgpaGradient" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#6366f1" stopOpacity="0.4" />
-            <stop offset="100%" stopColor="#6366f1" stopOpacity="0.0" />
+            <stop offset="0%" stopColor="#1E3A8A" stopOpacity="0.12" />
+            <stop offset="100%" stopColor="#1E3A8A" stopOpacity="0.0" />
           </linearGradient>
         </defs>
 
@@ -72,14 +70,14 @@ export default function TrendChart({ data = [], height = 180 }) {
                 y1={y}
                 x2={width - paddingX}
                 y2={y}
-                stroke="#334155"
-                strokeDasharray="4 4"
+                stroke="#E4E4E7"
+                strokeDasharray="3 3"
                 strokeWidth="1"
               />
               <text
                 x={paddingX - 8}
                 y={y + 3}
-                fill="#94a3b8"
+                fill="#52525B"
                 fontSize="10"
                 fontFamily="monospace"
                 textAnchor="end"
@@ -90,50 +88,47 @@ export default function TrendChart({ data = [], height = 180 }) {
           );
         })}
 
-        {/* Gradient fill */}
+        {/* Area fill */}
         <path d={areaD} fill="url(#cgpaGradient)" />
 
         {/* Trend line */}
         <path
           d={pathD}
           fill="none"
-          stroke="#818cf8"
-          strokeWidth="3"
+          stroke="#1E3A8A"
+          strokeWidth="2.25"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
 
         {/* Data points */}
         {points.map((p, i) => (
-          <g key={i} className="group cursor-pointer">
+          <g key={i}>
             <circle
               cx={p.x}
               cy={p.y}
-              r="5"
-              fill="#4f46e5"
-              stroke="#e0e7ff"
-              strokeWidth="2"
-              className="transition-transform duration-200 group-hover:scale-125"
+              r="4"
+              fill="#FFFFFF"
+              stroke="#1E3A8A"
+              strokeWidth="2.25"
             />
-            {/* Score label above point */}
             <text
               x={p.x}
               y={p.y - 10}
-              fill="#e2e8f0"
+              fill="#18181B"
               fontSize="11"
-              fontWeight="bold"
+              fontWeight="600"
               fontFamily="monospace"
               textAnchor="middle"
             >
               {p.cgpa}
             </text>
-            {/* Semester label below axis */}
             <text
               x={p.x}
               y={height - 6}
-              fill="#94a3b8"
+              fill="#52525B"
               fontSize="10"
-              fontWeight="medium"
+              fontWeight="500"
               textAnchor="middle"
             >
               Sem {p.sem}

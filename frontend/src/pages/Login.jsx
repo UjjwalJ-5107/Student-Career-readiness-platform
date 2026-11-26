@@ -2,26 +2,28 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { 
-  GraduationCap, 
-  Sparkles, 
-  ArrowRight, 
-  Lock, 
-  Mail, 
-  User, 
-  BookOpen, 
-  Calendar,
+import nightStudyBg from '../assets/background1.webp';
+import {
+  GraduationCap,
+  ArrowRight,
+  Lock,
+  Mail,
+  User,
   AlertCircle,
   Loader2,
-  CheckCircle2
 } from 'lucide-react';
+
+const inputClass =
+  'login-input w-full bg-[#0A0F1E]/75 border border-white/15 rounded-lg pl-10 pr-3.5 py-2.5 text-sm text-white placeholder:text-slate-400 transition-colors';
+
+const selectClass =
+  'login-select w-full bg-[#0F172A] border border-white/15 rounded-lg px-3 py-2 text-xs text-white transition-colors';
 
 export default function Login() {
   const [activeTab, setActiveTab] = useState('login'); // 'login' | 'register'
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  // Form states
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
@@ -34,7 +36,7 @@ export default function Login() {
     semester: 6,
   });
 
-  const { login, register, loginDemo } = useAuth();
+  const { login, register, loginDemo, loginDemoAdmin } = useAuth();
   const { success, error } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -55,7 +57,9 @@ export default function Login() {
       navigate(from, { replace: true });
     } catch (err) {
       console.error('Login error:', err);
-      const msg = err.response?.data?.message || 'Invalid email or password, or backend is not reachable.';
+      const msg =
+        err.response?.data?.message ||
+        'Invalid email or password, or backend is not reachable.';
       setErrorMessage(msg);
       error(msg);
     } finally {
@@ -81,7 +85,9 @@ export default function Login() {
       navigate(from, { replace: true });
     } catch (err) {
       console.error('Registration error:', err);
-      const msg = err.response?.data?.message || 'Registration failed. Check your details or server connectivity.';
+      const msg =
+        err.response?.data?.message ||
+        'Registration failed. Check your details or server connectivity.';
       setErrorMessage(msg);
       error(msg);
     } finally {
@@ -96,288 +102,322 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 sm:p-6 lg:p-8 bg-[#0a0f1d] relative overflow-hidden">
-      
-      {/* Background ambient lighting */}
-      <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-indigo-600/15 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-purple-600/15 rounded-full blur-3xl pointer-events-none" />
+    <div
+      className="relative min-h-screen flex items-center text-white"
+      style={{
+        backgroundImage: `url(${nightStudyBg})`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+      }}
+    >
+      {/* Subtle dark overlay gradient for legibility */}
+      <div
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background:
+            'linear-gradient(to bottom, rgba(10, 15, 30, 0.42), rgba(10, 15, 30, 0.85))',
+        }}
+      />
 
-      <div className="max-w-md w-full relative z-10">
-        
-        {/* Brand header */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-tr from-indigo-600 to-purple-600 text-white shadow-xl shadow-indigo-500/25 mb-4">
-            <GraduationCap className="w-8 h-8" />
+      {/* Content Layout */}
+      <div className="relative z-10 w-full max-w-6xl mx-auto px-6 py-10 sm:px-10 lg:px-12 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+        {/* Left Hero Editorial Section */}
+        <div className="lg:col-span-7 flex flex-col lg:min-h-[540px]">
+          <div className="flex items-center gap-2.5">
+            <div className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-[#1E3A8A] border border-white/15 text-white">
+              <GraduationCap className="w-5 h-5" strokeWidth={1.75} />
+            </div>
+            <span className="text-sm font-semibold tracking-tight text-white">
+              StudentSuccess
+            </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-            Student Success Platform
-          </h1>
-          <p className="text-sm text-slate-400 mt-1.5">
-            AI-Powered Career Readiness & Academic Decision Support
+
+          <div className="max-w-lg mt-6 lg:mt-8">
+            <h1 className="font-serif text-4xl sm:text-5xl leading-[1.12] tracking-tight text-white">
+              A quieter way to measure readiness.
+            </h1>
+            <p className="mt-4 text-sm sm:text-base leading-relaxed text-slate-200 max-w-md">
+              Academic trends, technical skills, and clear next steps — organized in one workspace so students and faculty can plan with confidence.
+            </p>
+          </div>
+
+          <p className="hidden lg:block mt-auto pt-8 text-xs text-slate-300/80 max-w-sm">
+            Built for campus readiness tracking with Spring Boot and a lightweight scoring service.
           </p>
         </div>
 
-        {/* Card */}
-        <div className="bg-slate-850/90 bg-slate-900/90 border border-slate-750 border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl backdrop-blur-xl">
-          
-          {/* Tab Selector */}
-          <div className="flex p-1 rounded-xl bg-slate-950/60 border border-slate-800 mb-6">
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('login');
-                setErrorMessage('');
-              }}
-              className={`flex-1 py-2 text-sm font-semibold rounded-lg transition-all ${
-                activeTab === 'login'
-                  ? 'bg-indigo-600 text-white shadow-md'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              Sign In
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('register');
-                setErrorMessage('');
-              }}
-              className={`flex-1 py-2 text-sm font-semibold rounded-lg transition-all ${
-                activeTab === 'register'
-                  ? 'bg-indigo-600 text-white shadow-md'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              Register Student
-            </button>
-          </div>
-
-          {/* Error alert */}
-          {errorMessage && (
-            <div className="mb-5 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2.5">
-              <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-400" />
-              <span>{errorMessage}</span>
+        {/* Right Auth Card */}
+        <div className="lg:col-span-5 flex justify-center lg:justify-end">
+          <div className="w-full max-w-[410px] rounded-xl bg-[#0A0F1E]/80 backdrop-blur-md border border-white/15 p-6 sm:p-8">
+            <div className="mb-6">
+              <h2 className="font-serif text-2xl leading-tight text-white tracking-tight">
+                {activeTab === 'login' ? 'Welcome back' : 'Create your account'}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-300 mt-1">
+                Sign in to your career readiness workspace.
+              </p>
             </div>
-          )}
 
-          {/* Form */}
-          {activeTab === 'login' ? (
-            <form onSubmit={handleLoginSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                  Email Address
-                </label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="student@college.edu"
-                    className="w-full bg-slate-950/80 border border-slate-700/80 rounded-xl pl-10 pr-4 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                  Password
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
-                  <input
-                    type="password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full bg-slate-950/80 border border-slate-700/80 rounded-xl pl-10 pr-4 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all"
-                  />
-                </div>
-              </div>
-
+            <div className="flex gap-1 mb-5 border-b border-white/15">
               <button
-                type="submit"
-                disabled={loading}
-                className="w-full mt-2 py-3 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-500 hover:to-indigo-600 text-white font-semibold text-sm shadow-lg shadow-indigo-600/30 flex items-center justify-center gap-2 transition-all active:scale-[0.99] disabled:opacity-60"
+                type="button"
+                onClick={() => {
+                  setActiveTab('login');
+                  setErrorMessage('');
+                }}
+                className={`pb-2.5 px-1 mr-4 text-sm font-semibold border-b-2 -mb-px transition-colors ${
+                  activeTab === 'login'
+                    ? 'border-white text-white'
+                    : 'border-transparent text-slate-400 hover:text-slate-200'
+                }`}
               >
-                {loading ? (
-                  <>
+                Sign In
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('register');
+                  setErrorMessage('');
+                }}
+                className={`pb-2.5 px-1 text-sm font-semibold border-b-2 -mb-px transition-colors ${
+                  activeTab === 'register'
+                    ? 'border-white text-white'
+                    : 'border-transparent text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Register
+              </button>
+            </div>
+
+            {errorMessage && (
+              <div className="mb-4 p-3 rounded-lg bg-red-950/70 border border-red-400/30 text-red-200 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                <span>{errorMessage}</span>
+              </div>
+            )}
+
+            {activeTab === 'login' ? (
+              <form onSubmit={handleLoginSubmit} className="space-y-3.5">
+                <div>
+                  <label className="block text-xs font-medium text-slate-200 mb-1.5">
+                    Email
+                  </label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                    <input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="student@college.edu"
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-200 mb-1.5">
+                    Password
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                    <input
+                      type="password"
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full mt-2 py-2.5 px-4 rounded-lg bg-[#1E3A8A] hover:bg-[#2345a3] border border-white/15 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+                >
+                  {loading ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Signing in…</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Sign In</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleRegisterSubmit} className="space-y-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-200 mb-1.5">
+                    Full name
+                  </label>
+                  <div className="relative">
+                    <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                    <input
+                      type="text"
+                      required
+                      value={registerData.name}
+                      onChange={(e) =>
+                        setRegisterData({ ...registerData, name: e.target.value })
+                      }
+                      placeholder="Aarav Sharma"
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-200 mb-1.5">
+                    College email
+                  </label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                    <input
+                      type="email"
+                      required
+                      value={registerData.email}
+                      onChange={(e) =>
+                        setRegisterData({ ...registerData, email: e.target.value })
+                      }
+                      placeholder="student@college.edu"
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-200 mb-1.5">
+                    Password
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      value={registerData.password}
+                      onChange={(e) =>
+                        setRegisterData({ ...registerData, password: e.target.value })
+                      }
+                      placeholder="Min. 6 characters"
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-200 mb-1.5">
+                      Branch
+                    </label>
+                    <select
+                      value={registerData.branch}
+                      onChange={(e) =>
+                        setRegisterData({ ...registerData, branch: e.target.value })
+                      }
+                      className={selectClass}
+                    >
+                      <option value="Computer Science & Engineering">CSE</option>
+                      <option value="Information Technology">IT</option>
+                      <option value="Electronics & Communication">ECE</option>
+                      <option value="Mechanical Engineering">ME</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-slate-200 mb-1.5">
+                      Semester
+                    </label>
+                    <select
+                      value={registerData.semester}
+                      onChange={(e) =>
+                        setRegisterData({
+                          ...registerData,
+                          semester: Number(e.target.value),
+                        })
+                      }
+                      className={selectClass}
+                    >
+                      {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
+                        <option key={s} value={s}>
+                          Sem {s}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full mt-2 py-2.5 px-4 rounded-lg bg-[#1E3A8A] hover:bg-[#2345a3] border border-white/15 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+                >
+                  {loading ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Authenticating...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Sign In</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </>
-                )}
-              </button>
-            </form>
-          ) : (
-            <form onSubmit={handleRegisterSubmit} className="space-y-3.5">
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1">
-                  Full Name
-                </label>
-                <div className="relative">
-                  <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-                  <input
-                    type="text"
-                    required
-                    value={registerData.name}
-                    onChange={(e) => setRegisterData({ ...registerData, name: e.target.value })}
-                    placeholder="Aarav Sharma"
-                    className="w-full bg-slate-950/80 border border-slate-700/80 rounded-xl pl-10 pr-4 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
-                  />
-                </div>
+                  ) : (
+                    <span>Create account</span>
+                  )}
+                </button>
+              </form>
+            )}
+
+            <div className="mt-6 pt-5 border-t border-white/15">
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <p className="text-[11px] text-slate-300">Quick credentials</p>
               </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1">
-                  College Email
-                </label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-                  <input
-                    type="email"
-                    required
-                    value={registerData.email}
-                    onChange={(e) => setRegisterData({ ...registerData, email: e.target.value })}
-                    placeholder="student@college.edu"
-                    className="w-full bg-slate-950/80 border border-slate-700/80 rounded-xl pl-10 pr-4 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1">
-                  Password (min 6 chars)
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-                  <input
-                    type="password"
-                    required
-                    minLength={6}
-                    value={registerData.password}
-                    onChange={(e) => setRegisterData({ ...registerData, password: e.target.value })}
-                    placeholder="••••••••"
-                    className="w-full bg-slate-950/80 border border-slate-700/80 rounded-xl pl-10 pr-4 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1">
-                    Branch
-                  </label>
-                  <select
-                    value={registerData.branch}
-                    onChange={(e) => setRegisterData({ ...registerData, branch: e.target.value })}
-                    className="w-full bg-slate-950/80 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
-                  >
-                    <option value="Computer Science & Engineering">CSE</option>
-                    <option value="Information Technology">IT</option>
-                    <option value="Electronics & Communication">ECE</option>
-                    <option value="Mechanical Engineering">ME</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1">
-                    Semester
-                  </label>
-                  <select
-                    value={registerData.semester}
-                    onChange={(e) => setRegisterData({ ...registerData, semester: Number(e.target.value) })}
-                    className="w-full bg-slate-950/80 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
-                  >
-                    {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
-                      <option key={s} value={s}>
-                        Semester {s}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full mt-2 py-3 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-500 text-white font-semibold text-sm shadow-lg shadow-indigo-600/30 flex items-center justify-center gap-2 transition-all disabled:opacity-60"
-              >
-                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <span>Complete Registration</span>}
-              </button>
-            </form>
-          )}
-
-          {/* Quick Credential Pre-fills & Showcase Buttons */}
-          <div className="mt-6 pt-5 border-t border-slate-800 space-y-3">
-            <p className="text-xs text-slate-400 text-center font-medium">Quick Credentials for Live API Evaluation:</p>
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setEmail('aarav.sharma@college.edu');
-                  setPassword('Student@123');
-                  setActiveTab('login');
-                }}
-                className="py-2 px-2.5 rounded-xl bg-slate-850 hover:bg-slate-800 text-indigo-300 border border-indigo-500/30 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-all"
-              >
-                <User className="w-3.5 h-3.5" />
-                <span>Fill Student</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setEmail('admin@college.edu');
-                  setPassword('Admin@123');
-                  setActiveTab('login');
-                }}
-                className="py-2 px-2.5 rounded-xl bg-slate-850 hover:bg-slate-800 text-purple-300 border border-purple-500/30 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-all"
-              >
-                <GraduationCap className="w-3.5 h-3.5" />
-                <span>Fill Faculty Admin</span>
-              </button>
-            </div>
-
-            <div className="pt-2 border-t border-slate-800/60">
-              <p className="text-[11px] text-slate-500 text-center mb-2">Offline Showcase Demo Mode:</p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="flex flex-wrap gap-1.5">
                 <button
                   type="button"
-                  onClick={handleDemoLogin}
-                  className="py-2 px-2 rounded-xl bg-slate-800/80 hover:bg-slate-750 text-indigo-300 border border-indigo-500/20 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all"
+                  onClick={() => {
+                    setEmail('aarav.sharma@college.edu');
+                    setPassword('Student@123');
+                    setActiveTab('login');
+                  }}
+                  className="px-3 py-1.5 rounded-full text-[11px] font-medium text-slate-200 bg-white/5 hover:bg-white/15 border border-white/10 transition-colors"
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
-                  <span>Student Demo</span>
+                  Fill student
                 </button>
                 <button
                   type="button"
                   onClick={() => {
-                    const { loginDemoAdmin } = useAuth();
+                    setEmail('admin@college.edu');
+                    setPassword('Admin@123');
+                    setActiveTab('login');
+                  }}
+                  className="px-3 py-1.5 rounded-full text-[11px] font-medium text-slate-200 bg-white/5 hover:bg-white/15 border border-white/10 transition-colors"
+                >
+                  Fill admin
+                </button>
+              </div>
+
+              <p className="text-[11px] text-slate-300 mt-3.5 mb-2">Demo mode</p>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleDemoLogin}
+                  className="px-3 py-1.5 rounded-full text-[11px] font-medium text-slate-200 bg-white/5 hover:bg-white/15 border border-white/10 transition-colors"
+                >
+                  Student demo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
                     loginDemoAdmin();
                     navigate('/admin', { replace: true });
                   }}
-                  className="py-2 px-2 rounded-xl bg-slate-800/80 hover:bg-slate-750 text-purple-300 border border-purple-500/20 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all"
+                  className="px-3 py-1.5 rounded-full text-[11px] font-medium text-slate-200 bg-white/5 hover:bg-white/15 border border-white/10 transition-colors"
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-purple-400" />
-                  <span>Admin Demo</span>
+                  Admin demo
                 </button>
               </div>
             </div>
           </div>
-
         </div>
-
-        {/* Blueprint Info Note */}
-        <p className="text-center text-xs text-slate-500 mt-6">
-          Architected for Spring Boot 3.x REST API & FastApi ML Microservice integration
-        </p>
-
       </div>
     </div>
   );

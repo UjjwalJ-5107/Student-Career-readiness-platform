@@ -1,29 +1,17 @@
 import React, { useState } from 'react';
-import { 
-  CheckSquare, 
-  Square, 
-  Clock, 
-  CheckCircle2, 
-  AlertCircle, 
-  ChevronRight, 
-  ListTodo,
-  Sparkles,
-  Loader2
-} from 'lucide-react';
+import { CheckSquare, Square, Clock, Loader2 } from 'lucide-react';
 import { recommendationAPI } from '../api/api';
 import { useToast } from '../context/ToastContext';
 
 /**
  * ActionPlanList
- * Implements the Blueprint Page 9 "THIS WEEK" weekly to-do checklist
- * with interactive checkboxes that call PATCH /api/recommendations/{id}?status=COMPLETED
+ * Weekly checklist with interactive checkboxes calling PATCH /api/recommendations/{id}?status=COMPLETED.
  */
 export default function ActionPlanList({ recommendations = [], onRefresh, isDemoMode = false }) {
   const { success, error } = useToast();
   const [localItems, setLocalItems] = useState(recommendations);
   const [updatingId, setUpdatingId] = useState(null);
 
-  // Sync when props change
   React.useEffect(() => {
     setLocalItems(recommendations);
   }, [recommendations]);
@@ -35,7 +23,6 @@ export default function ActionPlanList({ recommendations = [], onRefresh, isDemo
     const isCompleted = item.status === 'COMPLETED';
     const nextStatus = isCompleted ? 'PENDING' : 'COMPLETED';
 
-    // Optimistic UI update
     setLocalItems((prev) =>
       prev.map((i) => (i.id === item.id ? { ...i, status: nextStatus } : i))
     );
@@ -47,19 +34,18 @@ export default function ActionPlanList({ recommendations = [], onRefresh, isDemo
       }
       success(
         nextStatus === 'COMPLETED'
-          ? `Marked "${item.action}" as complete!`
-          : `Reopened "${item.action}"`
+          ? `Marked "${item.action}" as complete.`
+          : `Reopened "${item.action}".`
       );
       if (onRefresh && !isDemoMode) {
         onRefresh();
       }
     } catch (err) {
       console.error('Failed to update recommendation status:', err);
-      // Revert optimistic update
       setLocalItems((prev) =>
         prev.map((i) => (i.id === item.id ? { ...i, status: item.status } : i))
       );
-      error(`Failed to update status for item: ${item.action}`);
+      error(`Failed to update status for "${item.action}".`);
     } finally {
       setUpdatingId(null);
     }
@@ -68,58 +54,45 @@ export default function ActionPlanList({ recommendations = [], onRefresh, isDemo
   const getPriorityBadge = (priority) => {
     switch (priority?.toUpperCase()) {
       case 'HIGH':
-        return 'bg-rose-500/10 text-rose-400 border-rose-500/20';
+        return 'bg-red-50 text-[#B91C1C] border-red-200';
       case 'MEDIUM':
-        return 'bg-amber-500/10 text-amber-400 border-amber-500/20';
+        return 'bg-amber-50 text-[#B45309] border-amber-200';
       case 'LOW':
-        return 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20';
+        return 'bg-[#F8F9FA] text-[#52525B] border-[#E4E4E7]';
       default:
-        return 'bg-slate-700/50 text-slate-300 border-slate-600';
+        return 'bg-[#F8F9FA] text-[#52525B] border-[#E4E4E7]';
     }
   };
 
   return (
-    <div id="action-plan" className="p-6 rounded-2xl bg-slate-800/60 border border-slate-700/60 shadow-xl backdrop-blur-md">
-      
+    <div id="action-plan" className="rounded-lg bg-white border border-[#E4E4E7]">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-700/50">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-5 py-4 border-b border-[#E4E4E7]">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="p-1.5 rounded-lg bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">
-              <ListTodo className="w-4 h-4" />
-            </span>
-            <span className="text-xs uppercase font-extrabold tracking-widest text-indigo-400">Prescriptive Action Engine</span>
-          </div>
-          <h3 className="text-xl font-bold text-white mt-1">
-            THIS WEEK: Action Plan & Recommendations
-          </h3>
-          <p className="text-xs text-slate-400">
-            Rules-driven and ML prioritized tasks to target your current skill gaps and drive predicted CGPA higher.
+          <h3 className="font-serif text-lg text-[#18181B]">Weekly Action Plan</h3>
+          <p className="text-xs text-[#52525B] mt-0.5">
+            Prioritized tasks based on your diagnostic scores, coursework, and attendance.
           </p>
         </div>
 
-        {/* Progress Bar & Counter */}
-        <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 min-w-[140px]">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-slate-300 font-mono">
-              {completedCount}/{localItems.length} Completed
-            </span>
-            <span className="text-xs font-bold text-indigo-400 font-mono">({progressPct}%)</span>
+        <div className="flex sm:flex-col items-center sm:items-end justify-between gap-1.5 min-w-[140px]">
+          <div className="text-xs text-[#52525B] tabular-nums">
+            <span className="font-semibold text-[#18181B]">{completedCount}</span>/{localItems.length} completed ({progressPct}%)
           </div>
-          <div className="w-32 bg-slate-700 h-2 rounded-full overflow-hidden">
+          <div className="w-32 bg-[#E4E4E7] h-1.5 rounded-full overflow-hidden">
             <div
-              className="bg-gradient-to-r from-indigo-500 to-emerald-400 h-full rounded-full transition-all duration-500 ease-out"
+              className="bg-[#1E3A8A] h-full rounded-full transition-all duration-300 ease-out"
               style={{ width: `${progressPct}%` }}
             />
           </div>
         </div>
       </div>
 
-      {/* Checklist items */}
-      <div className="mt-5 space-y-3">
+      {/* Checklist rows separated by subtle dividers */}
+      <div className="divide-y divide-[#E4E4E7]">
         {localItems.length === 0 ? (
-          <div className="text-center py-10 text-slate-400 text-sm">
-            No pending action items right now. Click "Analyze My Progress" to evaluate new recommendations!
+          <div className="text-center py-10 px-5 text-[#52525B] text-sm">
+            No pending action items right now. Click "Recalculate Readiness" to refresh recommendations.
           </div>
         ) : (
           localItems.map((item, index) => {
@@ -130,54 +103,45 @@ export default function ActionPlanList({ recommendations = [], onRefresh, isDemo
               <div
                 key={item.id || index}
                 onClick={() => !isBusy && handleToggle(item)}
-                className={`group flex items-start justify-between gap-4 p-4 rounded-xl border transition-all cursor-pointer select-none ${
-                  isCompleted
-                    ? 'bg-slate-900/40 border-slate-800/80 text-slate-500'
-                    : 'bg-slate-900/80 hover:bg-slate-750 border-slate-700/70 hover:border-indigo-500/40 text-slate-200 shadow-sm'
+                className={`group flex items-start justify-between gap-4 px-5 py-3.5 transition-colors cursor-pointer select-none ${
+                  isCompleted ? 'bg-[#F8F9FA]/60' : 'hover:bg-[#F8F9FA]'
                 }`}
               >
-                <div className="flex items-start gap-3.5 flex-1">
-                  {/* Checkbox Icon */}
+                <div className="flex items-start gap-3 flex-1 min-w-0">
                   <button
                     type="button"
                     disabled={isBusy}
                     aria-label={isCompleted ? `Mark ${item.action} incomplete` : `Mark ${item.action} complete`}
-                    className="mt-0.5 text-indigo-400 group-hover:text-indigo-300 focus:outline-none transition-transform active:scale-90"
+                    className="mt-0.5 text-[#52525B] group-hover:text-[#1E3A8A] focus:outline-none flex-shrink-0"
                   >
                     {isBusy ? (
-                      <Loader2 className="w-5 h-5 text-indigo-400 animate-spin" />
+                      <Loader2 className="w-4 h-4 text-[#1E3A8A] animate-spin" />
                     ) : isCompleted ? (
-                      <CheckSquare className="w-5 h-5 text-emerald-400 fill-emerald-500/20" />
+                      <CheckSquare className="w-4 h-4 text-[#15803D]" strokeWidth={1.75} />
                     ) : (
-                      <Square className="w-5 h-5 text-slate-400 group-hover:text-slate-200" />
+                      <Square className="w-4 h-4 text-zinc-400 group-hover:text-[#1E3A8A]" strokeWidth={1.75} />
                     )}
                   </button>
 
-                  {/* Task details */}
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-mono font-bold text-slate-500">
-                        {index + 1}.
-                      </span>
-                      <p
-                        className={`text-sm font-medium leading-tight transition-colors ${
-                          isCompleted
-                            ? 'line-through text-slate-500'
-                            : 'text-slate-100 group-hover:text-white'
-                        }`}
-                      >
-                        {item.action}
-                      </p>
-                    </div>
+                  <div className="flex-1 min-w-0">
+                    <p
+                      className={`text-sm leading-snug ${
+                        isCompleted
+                          ? 'line-through text-zinc-400'
+                          : 'font-medium text-[#18181B]'
+                      }`}
+                    >
+                      {item.action}
+                    </p>
 
                     {item.category && (
-                      <div className="flex items-center gap-2 mt-2">
-                        <span className="text-[11px] font-medium text-slate-400 bg-slate-800 px-2 py-0.5 rounded border border-slate-750">
+                      <div className="flex items-center gap-2.5 mt-1.5">
+                        <span className="text-[11px] font-medium text-[#52525B] bg-[#F8F9FA] px-2 py-0.5 rounded border border-[#E4E4E7]">
                           {item.category}
                         </span>
                         {item.createdAt && (
-                          <span className="text-[10px] text-slate-500 flex items-center gap-1">
-                            <Clock className="w-3 h-3" />
+                          <span className="text-[11px] text-[#52525B] inline-flex items-center gap-1">
+                            <Clock className="w-3 h-3" strokeWidth={1.75} />
                             {new Date(item.createdAt).toLocaleDateString(undefined, {
                               month: 'short',
                               day: 'numeric',
@@ -189,28 +153,18 @@ export default function ActionPlanList({ recommendations = [], onRefresh, isDemo
                   </div>
                 </div>
 
-                {/* Priority Badge */}
-                <div className="flex items-center gap-2">
-                  <span
-                    className={`text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full border ${getPriorityBadge(
-                      item.priority
-                    )}`}
-                  >
-                    {item.priority || 'NORMAL'}
-                  </span>
-                </div>
+                <span
+                  className={`text-[11px] font-medium px-2 py-0.5 rounded border flex-shrink-0 ${getPriorityBadge(
+                    item.priority
+                  )}`}
+                >
+                  {item.priority ? item.priority.charAt(0) + item.priority.slice(1).toLowerCase() : 'Normal'}
+                </span>
               </div>
             );
           })
         )}
       </div>
-
-      {/* Footer hint */}
-      <div className="mt-5 pt-3 border-t border-slate-800 text-xs text-slate-400 flex items-center justify-between">
-        <span>Click any task to toggle status via backend <code className="text-indigo-300 font-mono">PATCH /api/recommendations/{'{id}'}</code></span>
-        <span className="text-[11px] text-slate-500">Auto-saved to database</span>
-      </div>
-
     </div>
   );
 }

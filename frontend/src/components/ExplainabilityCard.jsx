@@ -1,13 +1,13 @@
 import React from 'react';
-import { Sparkles, TrendingUp, TrendingDown, HelpCircle } from 'lucide-react';
+import { TrendingUp, TrendingDown } from 'lucide-react';
 
 /**
  * Explainability breakdown component visualizing feature attribution impact
  * for next-semester CGPA and placement readiness models.
  */
 export default function ExplainabilityCard({
-  title = 'AI Feature Attributions & Impact Factors',
-  subtitle = 'Understand why the machine learning models reached this prediction',
+  title = 'Score Breakdown & Key Drivers',
+  subtitle = 'Factors contributing positively or negatively to this estimate',
   attributions = {},
   topPositive = null,
   topNegative = null,
@@ -17,51 +17,43 @@ export default function ExplainabilityCard({
 
   if (entries.length === 0) {
     return (
-      <div className="p-6 rounded-2xl bg-slate-800/60 border border-slate-750 text-xs text-slate-400 italic">
-        Explainability attributes will populate upon next AI evaluation run.
+      <div className="p-5 rounded-lg bg-white border border-[#E4E4E7] text-xs text-[#52525B]">
+        Factor breakdown will appear after an evaluation run.
       </div>
     );
   }
 
-  // Find maximum absolute value to normalize progress bar
   const maxAbs = Math.max(...entries.map(([, v]) => Math.abs(Number(v) || 0)), 1);
 
   return (
-    <div className="p-6 rounded-2xl bg-slate-850/80 bg-slate-800/70 border border-slate-700/60 shadow-xl backdrop-blur-md">
-      <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-700/50">
-        <div>
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-indigo-400" />
-            <h3 className="text-sm font-bold text-white">{title}</h3>
-          </div>
-          <p className="text-xs text-slate-400 mt-0.5">{subtitle}</p>
-        </div>
+    <div className="p-5 rounded-lg bg-white border border-[#E4E4E7]">
+      <div className="pb-3.5 mb-4 border-b border-[#E4E4E7]">
+        <h3 className="font-serif text-base text-[#18181B]">{title}</h3>
+        <p className="text-xs text-[#52525B] mt-0.5">{subtitle}</p>
       </div>
 
-      {/* Driver summary tags */}
       {(topPositive || topNegative) && (
-        <div className="flex flex-wrap gap-2.5 mb-5 text-xs">
+        <div className="flex flex-wrap gap-2 mb-4 text-xs">
           {topPositive && (
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-300">
-              <TrendingUp className="w-3.5 h-3.5 text-emerald-400" />
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-emerald-50 border border-emerald-200 text-[#15803D]">
+              <TrendingUp className="w-3.5 h-3.5" strokeWidth={1.75} />
               <span>
-                Strongest Catalyst: <strong>{topPositive}</strong>
+                Strongest driver: <strong>{topPositive}</strong>
               </span>
             </div>
           )}
           {topNegative && (
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-300">
-              <TrendingDown className="w-3.5 h-3.5 text-rose-400" />
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-red-50 border border-red-200 text-[#B91C1C]">
+              <TrendingDown className="w-3.5 h-3.5" strokeWidth={1.75} />
               <span>
-                Primary Remediation Area: <strong>{topNegative}</strong>
+                Area to improve: <strong>{topNegative}</strong>
               </span>
             </div>
           )}
         </div>
       )}
 
-      {/* Feature attribution waterfall bars */}
-      <div className="space-y-3.5 text-xs">
+      <div className="space-y-3 text-xs">
         {entries.map(([feature, val]) => {
           const num = Number(val) || 0;
           const isPositive = num >= 0;
@@ -69,22 +61,20 @@ export default function ExplainabilityCard({
 
           return (
             <div key={feature} className="space-y-1">
-              <div className="flex items-center justify-between text-slate-300">
-                <span className="font-medium text-slate-200">{feature}</span>
+              <div className="flex items-center justify-between">
+                <span className="font-medium text-[#18181B]">{feature}</span>
                 <span
-                  className={`font-mono font-bold ${
-                    isPositive ? 'text-emerald-400' : 'text-rose-400'
+                  className={`font-mono font-medium tabular-nums ${
+                    isPositive ? 'text-[#15803D]' : 'text-[#B91C1C]'
                   }`}
                 >
                   {isPositive ? `+${num}` : num} {unit}
                 </span>
               </div>
-              <div className="h-2 w-full rounded-full bg-slate-900 overflow-hidden flex">
+              <div className="h-1.5 w-full rounded-full bg-[#F8F9FA] border border-[#E4E4E7] overflow-hidden flex">
                 <div
                   className={`h-full rounded-full transition-all duration-500 ${
-                    isPositive
-                      ? 'bg-gradient-to-r from-emerald-500 to-teal-400'
-                      : 'bg-gradient-to-r from-rose-500 to-amber-500'
+                    isPositive ? 'bg-[#15803D]' : 'bg-[#B91C1C]'
                   }`}
                   style={{ width: `${pct}%` }}
                 />

@@ -2,36 +2,24 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { assessmentAPI, BLUEPRINT_MOCK_DATA } from '../api/api';
-import { 
-  Award, 
-  CheckCircle2, 
-  AlertTriangle, 
-  PlusCircle, 
-  ClipboardCheck, 
-  TrendingUp, 
-  Calendar, 
-  BarChart3,
-  HelpCircle,
-  FileCheck
-} from 'lucide-react';
+import { Plus, Info, X } from 'lucide-react';
 
 const CATEGORY_BENCHMARKS = {
-  DSA: { target: 75, desc: 'Arrays, Trees, Graphs, Dynamic Programming & Complexity Analysis' },
-  DBMS: { target: 70, desc: 'SQL Joins, Normalization, ACID Transactions & Indexing' },
-  Aptitude: { target: 80, desc: 'Quantitative, Logical Reasoning, Pattern Recognition & Verbal' },
-  'Core CS': { target: 70, desc: 'Operating Systems, Computer Networks & Object Oriented Design' },
+  DSA: { target: 75, desc: 'Arrays, trees, graphs, dynamic programming, and complexity analysis.' },
+  DBMS: { target: 70, desc: 'SQL joins, normalization, ACID transactions, and indexing.' },
+  Aptitude: { target: 80, desc: 'Quantitative, logical reasoning, and verbal comprehension.' },
+  'Core CS': { target: 70, desc: 'Operating systems, computer networks, and object-oriented design.' },
 };
 
 export default function Assessments() {
   const { isDemoMode } = useAuth();
-  const { success, error, info } = useToast();
+  const { success, error } = useToast();
 
   const [assessments, setAssessments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
 
-  // Form state
   const [formCategory, setFormCategory] = useState('DSA');
   const [formScore, setFormScore] = useState(65);
   const [formDate, setFormDate] = useState(new Date().toISOString().split('T')[0]);
@@ -52,7 +40,7 @@ export default function Assessments() {
         setAssessments(BLUEPRINT_MOCK_DATA.assessments || []);
       }
     } catch (err) {
-      console.warn('Failed to fetch assessments from API, using blueprint defaults:', err);
+      console.warn('Failed to fetch assessments from API, using defaults:', err);
       setAssessments(BLUEPRINT_MOCK_DATA.assessments || []);
     } finally {
       setLoading(false);
@@ -81,10 +69,9 @@ export default function Assessments() {
 
       if (!isDemoMode) {
         await assessmentAPI.addAssessment(payload);
-        success(`Diagnostic assessment for ${formCategory} (${scoreVal}%) submitted successfully.`);
+        success(`${formCategory} assessment (${scoreVal}%) recorded.`);
         await loadAssessments();
       } else {
-        // Mock mode local state append
         const newEntry = {
           id: Date.now(),
           category: formCategory,
@@ -92,7 +79,7 @@ export default function Assessments() {
           date: formDate,
         };
         setAssessments((prev) => [newEntry, ...prev]);
-        success(`[Demo Mode] Recorded ${formCategory} diagnostic assessment with score ${scoreVal}%.`);
+        success(`Recorded ${formCategory} assessment (${scoreVal}%).`);
       }
       setShowAddModal(false);
     } catch (err) {
@@ -102,9 +89,12 @@ export default function Assessments() {
     }
   };
 
-  // Group latest score per category
   const latestScores = assessments.reduce((acc, curr) => {
-    if (!acc[curr.category] || new Date(curr.date || curr.assessmentDate || 0) > new Date(acc[curr.category].date || acc[curr.category].assessmentDate || 0)) {
+    if (
+      !acc[curr.category] ||
+      new Date(curr.date || curr.assessmentDate || 0) >
+        new Date(acc[curr.category].date || acc[curr.category].assessmentDate || 0)
+    ) {
       acc[curr.category] = curr;
     }
     return acc;
@@ -113,104 +103,96 @@ export default function Assessments() {
   const allCategories = ['DSA', 'DBMS', 'Aptitude', 'Core CS'];
 
   return (
-    <div className="min-h-screen bg-slate-900 py-8 px-4 sm:px-6 lg:px-8 text-slate-100">
-      <div className="max-w-7xl mx-auto space-y-8">
-        
-        {/* Header Banner */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 p-6 rounded-3xl bg-slate-800/70 border border-slate-700/60 shadow-xl backdrop-blur-md">
+    <div className="min-h-screen bg-[#F8F9FA] py-7 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto space-y-6">
+        {/* Header */}
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-[#E4E4E7]">
           <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="text-xs uppercase font-extrabold tracking-widest text-indigo-400">
-                Diagnostic Evaluations & Skill Testing
-              </span>
-              <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
-              <span className="text-xs text-slate-400">Feature Inputs for Placement ML</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight flex items-center gap-3">
-              Technical Diagnostic Assessments
+            <h1 className="font-serif text-2xl sm:text-3xl text-[#18181B] tracking-tight">
+              Diagnostic Assessments
             </h1>
-            <p className="text-sm text-slate-400 mt-1">
-              Scores directly calibrate the Placement Readiness Random Forest model and trigger automated remedial recommendations.
+            <p className="text-sm text-[#52525B] mt-1 max-w-2xl">
+              Subject benchmarks used to calibrate career readiness and identify skill gaps.
             </p>
           </div>
 
-          <button
-            onClick={() => setShowAddModal(true)}
-            className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm shadow-lg shadow-indigo-600/30 transition-transform hover:-translate-y-0.5 active:translate-y-0"
-          >
-            <PlusCircle className="w-5 h-5" />
-            <span>Record Assessment Score</span>
+          <button onClick={() => setShowAddModal(true)} className="btn-navy self-start md:self-auto">
+            <Plus className="w-4 h-4" strokeWidth={1.75} />
+            <span>Record Score</span>
           </button>
         </div>
 
-        {/* Category Benchmark Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        {/* Category Benchmark Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {allCategories.map((catKey) => {
             const assessment = latestScores[catKey];
             const score = assessment ? assessment.score : null;
-            const benchmark = CATEGORY_BENCHMARKS[catKey] || { target: 70, desc: 'General Category' };
+            const benchmark = CATEGORY_BENCHMARKS[catKey] || { target: 70, desc: 'General category' };
             const isProficient = score !== null && score >= benchmark.target;
             const isCritical = score !== null && score < 60;
 
             return (
-              <div 
+              <div
                 key={catKey}
-                className="p-6 rounded-3xl bg-slate-800/80 border border-slate-700/60 flex flex-col justify-between shadow-lg relative overflow-hidden"
+                className="p-5 rounded-lg bg-white border border-[#E4E4E7] flex flex-col justify-between"
               >
-                <div className="absolute top-0 right-0 w-24 h-24 bg-indigo-600/5 rounded-bl-full pointer-events-none" />
-                
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-3">
-                    <span className="text-sm font-bold text-white uppercase tracking-wider">{catKey}</span>
+                    <span className="text-sm font-semibold text-[#18181B]">{catKey}</span>
                     {score !== null ? (
                       isProficient ? (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
-                          <CheckCircle2 className="w-3 h-3" /> Proficient
+                        <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 text-[#15803D] border border-emerald-200">
+                          Proficient
                         </span>
                       ) : isCritical ? (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/10 text-rose-400 border border-rose-500/30 flex items-center gap-1">
-                          <AlertTriangle className="w-3 h-3" /> Critical Gap
+                        <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-red-50 text-[#B91C1C] border border-red-200">
+                          Needs focus
                         </span>
                       ) : (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/10 text-amber-400 border border-amber-500/30 flex items-center gap-1">
+                        <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-amber-50 text-[#B45309] border border-amber-200">
                           Developing
                         </span>
                       )
                     ) : (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-700/50 text-slate-400">
-                        Not Attempted
+                      <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-[#F8F9FA] text-[#52525B] border border-[#E4E4E7]">
+                        Not attempted
                       </span>
                     )}
                   </div>
 
-                  <div className="flex items-baseline gap-2 mb-2">
-                    <span className="text-3xl font-extrabold text-white">
+                  <div className="flex items-baseline gap-2 mb-2.5">
+                    <span className="font-serif text-3xl text-[#18181B] tabular-nums">
                       {score !== null ? `${score}%` : '—'}
                     </span>
-                    <span className="text-xs text-slate-400 font-medium">
-                      Target: {benchmark.target}%
-                    </span>
+                    <span className="text-xs text-[#52525B]">Target {benchmark.target}%</span>
                   </div>
 
-                  {/* Progress Bar */}
-                  <div className="w-full bg-slate-700/50 rounded-full h-2 mb-4 overflow-hidden">
-                    <div 
-                      className={`h-2 rounded-full transition-all duration-700 ${
-                        score === null ? 'w-0' : isProficient ? 'bg-emerald-500' : isCritical ? 'bg-rose-500' : 'bg-amber-500'
+                  <div className="w-full bg-[#F8F9FA] border border-[#E4E4E7] rounded-full h-1.5 mb-3 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${
+                        score === null
+                          ? 'w-0'
+                          : isProficient
+                          ? 'bg-[#15803D]'
+                          : isCritical
+                          ? 'bg-[#B91C1C]'
+                          : 'bg-[#B45309]'
                       }`}
                       style={{ width: `${Math.min(100, score || 0)}%` }}
                     />
                   </div>
 
-                  <p className="text-xs text-slate-400 leading-relaxed min-h-[3rem]">
+                  <p className="text-xs text-[#52525B] leading-relaxed min-h-[2.75rem]">
                     {benchmark.desc}
                   </p>
                 </div>
 
-                <div className="mt-4 pt-3 border-t border-slate-700/50 flex items-center justify-between text-[11px] text-slate-400">
-                  <span>Last Attempted:</span>
-                  <span className="font-mono text-slate-300">
-                    {assessment ? (assessment.date || assessment.assessmentDate?.split('T')[0] || 'Recent') : 'Never'}
+                <div className="mt-4 pt-3 border-t border-[#E4E4E7] flex items-center justify-between text-xs text-[#52525B]">
+                  <span>Last attempt</span>
+                  <span className="font-mono text-[#18181B]">
+                    {assessment
+                      ? assessment.date || assessment.assessmentDate?.split('T')[0] || 'Recent'
+                      : 'Never'}
                   </span>
                 </div>
               </div>
@@ -218,39 +200,34 @@ export default function Assessments() {
           })}
         </div>
 
-        {/* Historical Assessment Log Table */}
-        <div className="rounded-3xl bg-slate-800/80 border border-slate-700/60 p-6 shadow-xl">
-          <div className="flex items-center justify-between mb-6">
+        {/* Assessment History Table */}
+        <div className="rounded-lg bg-white border border-[#E4E4E7] overflow-hidden">
+          <div className="px-5 py-4 border-b border-[#E4E4E7] flex items-center justify-between">
             <div>
-              <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                <ClipboardCheck className="w-5 h-5 text-indigo-400" />
-                Assessment History Log
-              </h2>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Full chronological record of verified benchmark assessments and quiz evaluations.
-              </p>
+              <h2 className="font-serif text-lg text-[#18181B]">Assessment History</h2>
+              <p className="text-xs text-[#52525B]">Chronological record of recorded scores.</p>
             </div>
-            <span className="text-xs font-mono bg-slate-700/50 px-2.5 py-1 rounded-lg text-slate-300">
-              Total Attempts: {assessments.length}
+            <span className="text-xs font-medium px-2.5 py-1 rounded bg-[#F8F9FA] text-[#52525B] border border-[#E4E4E7]">
+              {assessments.length} attempts
             </span>
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr className="border-b border-slate-700/80 text-xs font-bold uppercase tracking-wider text-slate-400">
-                  <th className="py-3 px-4">Evaluation Domain</th>
-                  <th className="py-3 px-4">Score Achieved</th>
-                  <th className="py-3 px-4">Benchmark Target</th>
-                  <th className="py-3 px-4">Proficiency Status</th>
-                  <th className="py-3 px-4">Date Verified</th>
+                <tr className="bg-[#F8F9FA] border-b border-[#E4E4E7] text-[11px] font-semibold uppercase tracking-wider text-[#52525B]">
+                  <th className="py-2.5 px-5">Subject</th>
+                  <th className="py-2.5 px-5">Score</th>
+                  <th className="py-2.5 px-5">Target</th>
+                  <th className="py-2.5 px-5">Status</th>
+                  <th className="py-2.5 px-5">Date</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-700/40 text-sm">
+              <tbody className="divide-y divide-[#E4E4E7]">
                 {assessments.length === 0 ? (
                   <tr>
-                    <td colSpan="5" className="py-8 text-center text-slate-500">
-                      No assessment records available yet. Click "Record Assessment Score" above to log your first diagnostic score.
+                    <td colSpan="5" className="py-8 text-center text-[#52525B] text-sm">
+                      No assessment records available yet.
                     </td>
                   </tr>
                 ) : (
@@ -258,29 +235,26 @@ export default function Assessments() {
                     const bench = CATEGORY_BENCHMARKS[item.category]?.target || 70;
                     const passed = item.score >= bench;
                     return (
-                      <tr key={item.id || idx} className="hover:bg-slate-750/50 transition-colors">
-                        <td className="py-3 px-4 font-bold text-white flex items-center gap-2">
-                          <BarChart3 className="w-4 h-4 text-indigo-400" />
-                          {item.category}
-                        </td>
-                        <td className="py-3 px-4 font-mono font-bold text-indigo-300">
+                      <tr key={item.id || idx} className="hover:bg-[#F8F9FA]">
+                        <td className="py-3 px-5 font-medium text-[#18181B]">{item.category}</td>
+                        <td className="py-3 px-5 font-mono font-semibold text-[#1E3A8A] tabular-nums">
                           {item.score}%
                         </td>
-                        <td className="py-3 px-4 font-mono text-slate-400">
+                        <td className="py-3 px-5 font-mono text-[#52525B] tabular-nums">
                           {bench}%
                         </td>
-                        <td className="py-3 px-4">
+                        <td className="py-3 px-5">
                           {passed ? (
-                            <span className="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                              Target Met
+                            <span className="px-2 py-0.5 rounded text-xs font-medium bg-emerald-50 text-[#15803D] border border-emerald-200">
+                              Target met
                             </span>
                           ) : (
-                            <span className="px-2 py-0.5 rounded text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20">
-                              Remedial Recommended
+                            <span className="px-2 py-0.5 rounded text-xs font-medium bg-red-50 text-[#B91C1C] border border-red-200">
+                              Below target
                             </span>
                           )}
                         </td>
-                        <td className="py-3 px-4 text-slate-400 text-xs font-mono">
+                        <td className="py-3 px-5 text-[#52525B] text-xs font-mono">
                           {item.date || item.assessmentDate?.split('T')[0] || '2026-02-15'}
                         </td>
                       </tr>
@@ -292,44 +266,39 @@ export default function Assessments() {
           </div>
         </div>
 
-        {/* Assessment Guidance & Blueprint Note */}
-        <div className="p-6 rounded-2xl bg-indigo-950/30 border border-indigo-800/40 text-xs text-indigo-300/90 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <HelpCircle className="w-5 h-5 text-indigo-400 mt-0.5 flex-shrink-0" />
-            <p>
-              <strong>Blueprint Diagnostic Evaluation Rule:</strong> Assessment scores below 60% in DSA or DBMS automatically trigger high-priority recommendations in the <em>Action Plan</em> engine to ensure readiness before campus placement drives.
-            </p>
-          </div>
+        {/* Rule Note */}
+        <div className="p-4 rounded-lg bg-white border border-[#E4E4E7] text-xs text-[#52525B] flex items-start gap-2.5">
+          <Info className="w-4 h-4 text-[#1E3A8A] mt-0.5 flex-shrink-0" strokeWidth={1.75} />
+          <p className="leading-relaxed">
+            Scores below 60% in DSA, DBMS, or Aptitude automatically add a remediation item to your Action Plan.
+          </p>
         </div>
-
       </div>
 
       {/* Record Assessment Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
-          <div className="w-full max-w-md bg-slate-850 bg-slate-800 border border-slate-700 rounded-3xl p-6 shadow-2xl space-y-6">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-700">
-              <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <FileCheck className="w-5 h-5 text-indigo-400" />
-                Record Diagnostic Assessment
-              </h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/40">
+          <div className="w-full max-w-md bg-white border border-[#E4E4E7] rounded-lg p-6 space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E4E4E7]">
+              <h3 className="font-serif text-lg text-[#18181B]">Record Assessment Score</h3>
               <button
                 onClick={() => setShowAddModal(false)}
-                className="text-slate-400 hover:text-white text-lg font-bold"
+                className="p-1 rounded-md text-[#52525B] hover:text-[#18181B] hover:bg-zinc-100 transition-colors"
+                aria-label="Close modal"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 
             <form onSubmit={handleAddAssessment} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">
-                  Category / Subject
+                <label className="block text-xs font-medium text-[#52525B] mb-1.5">
+                  Subject
                 </label>
                 <select
                   value={formCategory}
                   onChange={(e) => setFormCategory(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-medium focus:outline-none focus:border-indigo-500"
+                  className="select-control"
                 >
                   <option value="DSA">Data Structures & Algorithms (DSA)</option>
                   <option value="DBMS">Database Management Systems (DBMS)</option>
@@ -339,8 +308,8 @@ export default function Assessments() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">
-                  Score Achieved (% 0-100)
+                <label className="block text-xs font-medium text-[#52525B] mb-1.5">
+                  Score Achieved (% 0–100)
                 </label>
                 <input
                   type="number"
@@ -350,43 +319,38 @@ export default function Assessments() {
                   value={formScore}
                   onChange={(e) => setFormScore(e.target.value)}
                   required
-                  className="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono focus:outline-none focus:border-indigo-500"
+                  className="input-control font-mono"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">
+                <label className="block text-xs font-medium text-[#52525B] mb-1.5">
                   Assessment Date
                 </label>
                 <input
                   type="date"
                   value={formDate}
                   onChange={(e) => setFormDate(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-indigo-500"
+                  className="input-control"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-700">
+              <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-[#E4E4E7]">
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
-                  className="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-650 text-slate-200 text-xs font-bold"
+                  className="btn-secondary"
                 >
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-lg shadow-indigo-600/30 disabled:opacity-50"
-                >
-                  {isSubmitting ? 'Recording...' : 'Save Assessment'}
+                <button type="submit" disabled={isSubmitting} className="btn-navy">
+                  {isSubmitting ? 'Saving…' : 'Save Score'}
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
-
     </div>
   );
 }

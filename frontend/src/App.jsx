@@ -21,7 +21,7 @@ import NotFound from './pages/NotFound';
 // Layout with persistent top navigation for protected platform pages
 function AppLayout() {
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col font-sans">
+    <div className="min-h-screen bg-[#F8F9FA] text-[#18181B] flex flex-col font-sans">
       <Navbar />
       <main className="flex-1">
         <Outlet />

@@ -3,9 +3,82 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --bg: #f8f9fa;
+    --card: #ffffff;
+    --border: #e4e4e7;
+    --text: #18181b;
+    --accent: #1e3a8a;
+    --muted: #71717a;
+  }
+
+  html {
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  }
+
   body {
-    background-color: #0b0f19;
-    color: #f1f5f9;
+    background-color: var(--bg);
+    color: var(--text);
+  }
+
+  h1,
+  h2,
+  .font-serif {
+    font-family: Newsreader, Georgia, 'Times New Roman', serif;
+  }
+}
+
+/* Unlayered so it beats Tailwind utility border colors */
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: #1e3a8a;
+  box-shadow: 0 0 0 1px #1e3a8a;
+}
+
+@layer components {
+  .input-field {
+    @apply w-full bg-white border border-[#E4E4E7] rounded-lg pl-10 pr-3.5 py-2.5 text-sm text-[#18181B] placeholder:text-zinc-400 transition-colors;
+  }
+
+  .input-field:focus {
+    @apply outline-none border-[#1E3A8A] ring-1 ring-[#1E3A8A];
+  }
+
+  .input-control {
+    @apply w-full bg-white border border-[#E4E4E7] rounded-lg px-3 py-2 text-sm text-[#18181B] placeholder:text-zinc-400 transition-colors;
+  }
+
+  .select-control {
+    @apply w-full bg-white border border-[#E4E4E7] rounded-lg px-3 py-2 text-sm text-[#18181B] transition-colors;
+  }
+
+  .surface-card {
+    @apply bg-white border border-[#E4E4E7] rounded-lg;
+  }
+
+  .btn-primary {
+    @apply w-full mt-1 py-2.5 px-4 rounded-lg bg-[#1E3A8A] hover:bg-[#172e6e] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-60;
+  }
+
+  .btn-navy {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[#1E3A8A] hover:bg-[#172e6e] text-white font-semibold text-sm transition-colors disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg bg-white hover:bg-zinc-50 text-[#18181B] border border-[#E4E4E7] font-medium text-sm transition-colors disabled:opacity-50;
+  }
+
+  .pill-link {
+    @apply inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-medium text-zinc-500 bg-transparent hover:text-[#1E3A8A] hover:bg-zinc-100 transition-colors;
+  }
+
+  .login-input:focus,
+  .login-select:focus {
+    outline: none;
+    border-color: rgba(147, 197, 253, 0.7);
+    box-shadow: 0 0 0 1px rgba(147, 197, 253, 0.45);
   }
 }
 
@@ -16,23 +89,14 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #0f172a;
+  background: #f4f4f5;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #334155;
+  background: #d4d4d8;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
-}
-
-/* Pulse glow effects */
-.glow-indigo {
-  box-shadow: 0 0 25px -5px rgba(99, 102, 241, 0.35);
-}
-
-.glow-emerald {
-  box-shadow: 0 0 25px -5px rgba(16, 185, 129, 0.35);
+  background: #a1a1aa;
 }

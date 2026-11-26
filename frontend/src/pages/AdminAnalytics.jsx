@@ -2,19 +2,14 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { adminAPI } from '../api/api';
-import { 
-  Users, 
-  AlertTriangle, 
-  TrendingUp, 
-  GraduationCap, 
-  ShieldAlert, 
-  Building2, 
-  Search, 
-  Send, 
-  CheckCircle, 
-  Clock,
-  Filter,
-  BarChart3
+import {
+  Users,
+  AlertTriangle,
+  TrendingUp,
+  GraduationCap,
+  Search,
+  Send,
+  CheckCircle,
 } from 'lucide-react';
 
 const SEEDED_COHORT_FALLBACK = {
@@ -42,9 +37,12 @@ const SEEDED_AT_RISK_FALLBACK = [
     email: 'rohan.verma@college.edu',
     branch: 'Computer Science & Engineering',
     semester: 6,
-    cumulativeCgpa: 6.20,
+    cumulativeCgpa: 6.2,
     attendanceRate: 68.0,
-    riskReasons: ['Attendance below 75% threshold (68.0%)', 'Cumulative CGPA below 6.5 (6.20)'],
+    riskReasons: [
+      'Attendance below 75% threshold (68.0%)',
+      'Cumulative CGPA below 6.5 (6.20)',
+    ],
     recommendedAction: 'Schedule mandatory academic counseling and peer tutor pairing',
   },
   {
@@ -55,7 +53,10 @@ const SEEDED_AT_RISK_FALLBACK = [
     semester: 6,
     cumulativeCgpa: 6.45,
     attendanceRate: 71.5,
-    riskReasons: ['Attendance below 75% threshold (71.5%)', 'Cumulative CGPA below 6.5 (6.45)'],
+    riskReasons: [
+      'Attendance below 75% threshold (71.5%)',
+      'Cumulative CGPA below 6.5 (6.45)',
+    ],
     recommendedAction: 'Mandatory remedial attendance agreement and DSA bootcamp enrollment',
   },
   {
@@ -74,19 +75,19 @@ const SEEDED_AT_RISK_FALLBACK = [
 const SEEDED_STUDENTS_DIRECTORY = [
   { id: 1, name: 'Aarav Sharma', email: 'aarav.sharma@college.edu', branch: 'Computer Science & Engineering', semester: 6, cgpa: 7.95, attendance: 84.5, status: 'Active' },
   { id: 2, name: 'Priya Patel', email: 'priya.patel@college.edu', branch: 'Computer Science & Engineering', semester: 6, cgpa: 9.15, attendance: 92.0, status: 'Active' },
-  { id: 3, name: 'Rohan Verma', email: 'rohan.verma@college.edu', branch: 'Computer Science & Engineering', semester: 6, cgpa: 6.20, attendance: 68.0, status: 'At Risk' },
-  { id: 4, name: 'Ananya Iyer', email: 'ananya.iyer@college.edu', branch: 'Information Technology', semester: 6, cgpa: 8.40, attendance: 88.5, status: 'Active' },
-  { id: 5, name: 'Vikram Singh', email: 'vikram.singh@college.edu', branch: 'Electronics & Communication', semester: 6, cgpa: 7.60, attendance: 79.0, status: 'Active' },
+  { id: 3, name: 'Rohan Verma', email: 'rohan.verma@college.edu', branch: 'Computer Science & Engineering', semester: 6, cgpa: 6.2, attendance: 68.0, status: 'At Risk' },
+  { id: 4, name: 'Ananya Iyer', email: 'ananya.iyer@college.edu', branch: 'Information Technology', semester: 6, cgpa: 8.4, attendance: 88.5, status: 'Active' },
+  { id: 5, name: 'Vikram Singh', email: 'vikram.singh@college.edu', branch: 'Electronics & Communication', semester: 6, cgpa: 7.6, attendance: 79.0, status: 'Active' },
   { id: 6, name: 'Neha Gupta', email: 'neha.gupta@college.edu', branch: 'Computer Science & Engineering', semester: 4, cgpa: 8.75, attendance: 91.0, status: 'Active' },
   { id: 7, name: 'Rahul Nair', email: 'rahul.nair@college.edu', branch: 'Computer Science & Engineering', semester: 6, cgpa: 6.45, attendance: 71.5, status: 'At Risk' },
   { id: 8, name: 'Sneha Kulkarni', email: 'sneha.kulkarni@college.edu', branch: 'Information Technology', semester: 4, cgpa: 6.85, attendance: 73.0, status: 'At Risk' },
-  { id: 9, name: 'Aditya Joshi', email: 'aditya.joshi@college.edu', branch: 'Electronics & Communication', semester: 6, cgpa: 7.80, attendance: 82.5, status: 'Active' },
-  { id: 10, name: 'Kavita Reddy', email: 'kavita.reddy@college.edu', branch: 'Computer Science & Engineering', semester: 4, cgpa: 8.30, attendance: 86.0, status: 'Active' },
+  { id: 9, name: 'Aditya Joshi', email: 'aditya.joshi@college.edu', branch: 'Electronics & Communication', semester: 6, cgpa: 7.8, attendance: 82.5, status: 'Active' },
+  { id: 10, name: 'Kavita Reddy', email: 'kavita.reddy@college.edu', branch: 'Computer Science & Engineering', semester: 4, cgpa: 8.3, attendance: 86.0, status: 'Active' },
 ];
 
 export default function AdminAnalytics() {
   const { isDemoMode } = useAuth();
-  const { success, info } = useToast();
+  const { success } = useToast();
 
   const [loading, setLoading] = useState(true);
   const [cohort, setCohort] = useState(SEEDED_COHORT_FALLBACK);
@@ -119,7 +120,6 @@ export default function AdminAnalytics() {
         setAtRiskList(atRiskRes.value);
       }
       if (studentsRes.status === 'fulfilled' && studentsRes.value?.length > 0) {
-        // Map backend student DTOs
         const mapped = studentsRes.value.map((s) => ({
           id: s.id,
           name: s.name,
@@ -128,7 +128,10 @@ export default function AdminAnalytics() {
           semester: s.semester,
           cgpa: s.rollingStats?.cumulativeCgpa || 7.5,
           attendance: s.rollingStats?.averageAttendance || 80.0,
-          status: (s.rollingStats?.averageAttendance < 75 || s.rollingStats?.cumulativeCgpa < 6.5) ? 'At Risk' : 'Active',
+          status:
+            s.rollingStats?.averageAttendance < 75 || s.rollingStats?.cumulativeCgpa < 6.5
+              ? 'At Risk'
+              : 'Active',
         }));
         setStudents(mapped);
       }
@@ -145,158 +148,172 @@ export default function AdminAnalytics() {
 
   const handleTriggerIntervention = (studentId, studentName) => {
     setIntervenedIds((prev) => new Set(prev).add(studentId));
-    success(`Faculty counseling alert successfully dispatched for ${studentName}.`);
+    success(`Faculty intervention notice logged for ${studentName}.`);
   };
 
-  const filteredStudents = students.filter((s) =>
-    s.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    s.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    s.branch.toLowerCase().includes(searchTerm.toLowerCase())
+  const filteredStudents = students.filter(
+    (s) =>
+      s.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      s.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      s.branch.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   return (
-    <div className="min-h-screen bg-slate-900 py-8 px-4 sm:px-6 lg:px-8 text-slate-100">
-      <div className="max-w-7xl mx-auto space-y-8">
-        
-        {/* Header Banner */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 p-6 rounded-3xl bg-slate-800/70 border border-slate-700/60 shadow-xl backdrop-blur-md">
+    <div className="min-h-screen bg-[#F8F9FA] py-7 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto space-y-6">
+        {/* Header */}
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-[#E4E4E7]">
           <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="text-xs uppercase font-extrabold tracking-widest text-indigo-400">
-                Institutional Oversight & Faculty Portal
-              </span>
-              <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
-              <span className="text-xs text-slate-400">Cohort Early Warning Intelligence</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight flex items-center gap-3">
-              Dean & Faculty Analytics Portal
+            <h1 className="font-serif text-2xl sm:text-3xl text-[#18181B] tracking-tight">
+              Faculty Cohort Overview
             </h1>
-            <p className="text-sm text-slate-400 mt-1">
-              Real-time cohort performance monitoring, branch comparisons, and automated early intervention alerts.
+            <p className="text-sm text-[#52525B] mt-1 max-w-2xl">
+              Cohort performance metrics, early-warning student alerts, and directory standing.
             </p>
           </div>
 
-          <div className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 text-xs font-bold">
-            <Building2 className="w-4 h-4 text-indigo-400" />
-            <span>Campus Admin Authorization</span>
-          </div>
+          <span className="self-start md:self-auto px-3 py-1 rounded-full bg-white border border-[#E4E4E7] text-xs font-medium text-[#52525B]">
+            Faculty & Dean View
+          </span>
         </div>
 
         {/* Top 4 KPI Metrics */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          <div className="p-6 rounded-3xl bg-slate-800/80 border border-slate-700/60 shadow-lg">
-            <div className="flex items-center justify-between text-slate-400 mb-2">
-              <span className="text-xs font-bold uppercase tracking-wider">Total Enrolled Cohort</span>
-              <Users className="w-4 h-4 text-indigo-400" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="p-5 rounded-lg bg-white border border-[#E4E4E7]">
+            <div className="flex items-center justify-between text-[#52525B] mb-2">
+              <span className="text-xs font-medium">Enrolled Cohort</span>
+              <Users className="w-4 h-4" strokeWidth={1.75} />
             </div>
             <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-black text-white">{cohort.totalStudents || 10}</span>
-              <span className="text-xs text-slate-400">Active Students</span>
+              <span className="font-serif text-3xl text-[#18181B] tabular-nums">
+                {cohort.totalStudents || 10}
+              </span>
+              <span className="text-xs text-[#52525B]">students</span>
             </div>
           </div>
 
-          <div className="p-6 rounded-3xl bg-slate-800/80 border border-slate-700/60 shadow-lg">
-            <div className="flex items-center justify-between text-slate-400 mb-2">
-              <span className="text-xs font-bold uppercase tracking-wider">Average Cohort CGPA</span>
-              <GraduationCap className="w-4 h-4 text-emerald-400" />
+          <div className="p-5 rounded-lg bg-white border border-[#E4E4E7]">
+            <div className="flex items-center justify-between text-[#52525B] mb-2">
+              <span className="text-xs font-medium">Average Cohort CGPA</span>
+              <GraduationCap className="w-4 h-4" strokeWidth={1.75} />
             </div>
             <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-black text-emerald-300">{Number(cohort.averageCgpa || 7.68).toFixed(2)}</span>
-              <span className="text-xs text-slate-400">/ 10.0</span>
+              <span className="font-serif text-3xl text-[#15803D] tabular-nums">
+                {Number(cohort.averageCgpa || 7.68).toFixed(2)}
+              </span>
+              <span className="text-xs text-[#52525B]">/ 10.0</span>
             </div>
           </div>
 
-          <div className="p-6 rounded-3xl bg-slate-800/80 border border-slate-700/60 shadow-lg">
-            <div className="flex items-center justify-between text-slate-400 mb-2">
-              <span className="text-xs font-bold uppercase tracking-wider">Average Attendance</span>
-              <TrendingUp className="w-4 h-4 text-teal-400" />
+          <div className="p-5 rounded-lg bg-white border border-[#E4E4E7]">
+            <div className="flex items-center justify-between text-[#52525B] mb-2">
+              <span className="text-xs font-medium">Average Attendance</span>
+              <TrendingUp className="w-4 h-4" strokeWidth={1.75} />
             </div>
             <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-black text-teal-300">{Number(cohort.averageAttendance || 81.2).toFixed(1)}%</span>
-              <span className="text-xs text-slate-400">Class Rate</span>
+              <span className="font-serif text-3xl text-[#1E3A8A] tabular-nums">
+                {Number(cohort.averageAttendance || 81.2).toFixed(1)}%
+              </span>
+              <span className="text-xs text-[#52525B]">class rate</span>
             </div>
           </div>
 
-          <div className="p-6 rounded-3xl bg-slate-800/80 border border-slate-700/60 shadow-lg">
-            <div className="flex items-center justify-between text-slate-400 mb-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-rose-400">At-Risk Students</span>
-              <AlertTriangle className="w-4 h-4 text-rose-400" />
+          <div className="p-5 rounded-lg bg-white border border-[#E4E4E7]">
+            <div className="flex items-center justify-between text-[#B91C1C] mb-2">
+              <span className="text-xs font-medium">At-Risk Students</span>
+              <AlertTriangle className="w-4 h-4" strokeWidth={1.75} />
             </div>
             <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-black text-rose-400">{cohort.atRiskCount || 3}</span>
-              <span className="text-xs text-rose-300 font-semibold">({cohort.atRiskPercentage || 30}%)</span>
+              <span className="font-serif text-3xl text-[#B91C1C] tabular-nums">
+                {cohort.atRiskCount || 3}
+              </span>
+              <span className="text-xs text-[#B91C1C] font-medium">
+                ({cohort.atRiskPercentage || 30}%)
+              </span>
             </div>
           </div>
         </div>
 
-        {/* Early-Warning At-Risk Alert Hub */}
-        <div className="rounded-3xl bg-slate-800/80 border border-rose-500/30 p-6 shadow-xl space-y-6">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-700/60">
+        {/* Early-Warning Alerts */}
+        <section className="rounded-lg bg-white border border-[#E4E4E7] overflow-hidden">
+          <div className="px-5 py-4 border-b border-[#E4E4E7] flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                <ShieldAlert className="w-5 h-5 text-rose-400" />
-                Early-Warning Intervention Hub
-              </h2>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Students flagged with low attendance (&lt;75%) or critical academic drop requiring faculty mentorship.
+              <h2 className="font-serif text-lg text-[#18181B]">Early-Warning Intervention Queue</h2>
+              <p className="text-xs text-[#52525B] mt-0.5">
+                Students flagged with attendance below 75% or CGPA below 6.5.
               </p>
             </div>
-            <span className="px-3 py-1 rounded-xl text-xs font-bold bg-rose-500/10 text-rose-400 border border-rose-500/30">
-              {atRiskList.length} Action Items Pending
+            <span className="px-2.5 py-1 rounded text-xs font-medium bg-red-50 text-[#B91C1C] border border-red-200">
+              {atRiskList.length} flagged
             </span>
           </div>
 
-          <div className="space-y-4">
+          <div className="divide-y divide-[#E4E4E7]">
             {atRiskList.map((item) => {
               const hasIntervened = intervenedIds.has(item.studentId);
               return (
                 <div
                   key={item.studentId}
-                  className="p-5 rounded-2xl bg-slate-900/80 border border-slate-750 flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
+                  className="p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 hover:bg-[#F8F9FA]"
                 >
                   <div className="space-y-2 flex-1">
-                    <div className="flex items-center gap-3 flex-wrap">
-                      <span className="text-base font-bold text-white">{item.studentName}</span>
-                      <span className="text-xs font-mono text-slate-400">({item.email})</span>
-                      <span className="text-xs px-2.5 py-0.5 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">
-                        {item.branch} • Sem {item.semester}
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      <span className="text-sm font-semibold text-[#18181B]">
+                        {item.studentName}
+                      </span>
+                      <span className="text-xs font-mono text-[#52525B]">{item.email}</span>
+                      <span className="text-xs px-2 py-0.5 rounded bg-[#F8F9FA] text-[#52525B] border border-[#E4E4E7]">
+                        {item.branch} · Sem {item.semester}
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-4 text-xs font-mono">
-                      <span>CGPA: <strong className="text-rose-400">{Number(item.cumulativeCgpa).toFixed(2)}</strong></span>
-                      <span>•</span>
-                      <span>Attendance: <strong className="text-rose-400">{Number(item.attendanceRate).toFixed(1)}%</strong></span>
+                    <div className="flex items-center gap-4 text-xs font-mono text-[#52525B]">
+                      <span>
+                        CGPA:{' '}
+                        <strong className="text-[#B91C1C]">
+                          {Number(item.cumulativeCgpa).toFixed(2)}
+                        </strong>
+                      </span>
+                      <span>·</span>
+                      <span>
+                        Attendance:{' '}
+                        <strong className="text-[#B91C1C]">
+                          {Number(item.attendanceRate).toFixed(1)}%
+                        </strong>
+                      </span>
                     </div>
 
-                    <div className="flex flex-wrap gap-1.5 pt-1">
+                    <div className="flex flex-wrap gap-1.5">
                       {item.riskReasons?.map((reason, idx) => (
                         <span
                           key={idx}
-                          className="px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/25"
+                          className="px-2 py-0.5 rounded text-[11px] font-medium bg-red-50 text-[#B91C1C] border border-red-200"
                         >
                           {reason}
                         </span>
                       ))}
                     </div>
 
-                    <p className="text-xs text-slate-400 italic pt-1">
-                      Suggested Action: {item.recommendedAction}
+                    <p className="text-xs text-[#52525B]">
+                      Recommended: {item.recommendedAction}
                     </p>
                   </div>
 
-                  <div className="self-end md:self-center">
+                  <div className="self-end md:self-center flex-shrink-0">
                     {hasIntervened ? (
-                      <span className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 inline-flex items-center gap-1.5">
-                        <CheckCircle className="w-4 h-4" /> Intervention Sent
+                      <span className="px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-50 text-[#15803D] border border-emerald-200 inline-flex items-center gap-1.5">
+                        <CheckCircle className="w-3.5 h-3.5" strokeWidth={1.75} />
+                        <span>Intervention Sent</span>
                       </span>
                     ) : (
                       <button
-                        onClick={() => handleTriggerIntervention(item.studentId, item.studentName)}
-                        className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-lg shadow-rose-600/30 inline-flex items-center gap-2 transition-transform hover:-translate-y-0.5 active:translate-y-0"
+                        onClick={() =>
+                          handleTriggerIntervention(item.studentId, item.studentName)
+                        }
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#B91C1C] hover:bg-[#991B1B] text-white text-xs font-semibold transition-colors"
                       >
-                        <Send className="w-3.5 h-3.5" />
-                        <span>Dispatch Faculty Intervention</span>
+                        <Send className="w-3.5 h-3.5" strokeWidth={1.75} />
+                        <span>Send Counseling Alert</span>
                       </button>
                     )}
                   </div>
@@ -304,80 +321,77 @@ export default function AdminAnalytics() {
               );
             })}
           </div>
-        </div>
+        </section>
 
-        {/* Cohort Student Directory Table */}
-        <div className="rounded-3xl bg-slate-800/80 border border-slate-700/60 p-6 shadow-xl space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-700/60">
+        {/* Cohort Directory Table */}
+        <section className="rounded-lg bg-white border border-[#E4E4E7] overflow-hidden">
+          <div className="px-5 py-4 border-b border-[#E4E4E7] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                <Users className="w-5 h-5 text-indigo-400" />
-                Cohort Student Directory
-              </h2>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Searchable registry of all enrolled students and real-time standing.
+              <h2 className="font-serif text-lg text-[#18181B]">Student Directory</h2>
+              <p className="text-xs text-[#52525B] mt-0.5">
+                Enrolled students and current academic standing.
               </p>
             </div>
 
-            {/* Search Input */}
             <div className="relative w-full sm:w-72">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search
+                className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2"
+                strokeWidth={1.75}
+              />
               <input
                 type="text"
-                placeholder="Search by name or branch..."
+                placeholder="Search by name, email, or branch…"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
+                className="w-full pl-9 pr-3 py-1.5 rounded-lg bg-white border border-[#E4E4E7] text-xs text-[#18181B] placeholder:text-zinc-400"
               />
             </div>
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr className="border-b border-slate-700/80 text-xs font-bold uppercase tracking-wider text-slate-400">
-                  <th className="py-3 px-4">Student Name</th>
-                  <th className="py-3 px-4">Academic Branch</th>
-                  <th className="py-3 px-4">Semester</th>
-                  <th className="py-3 px-4">CGPA</th>
-                  <th className="py-3 px-4">Attendance</th>
-                  <th className="py-3 px-4">Status</th>
+                <tr className="bg-[#F8F9FA] border-b border-[#E4E4E7] text-[11px] font-semibold uppercase tracking-wider text-[#52525B]">
+                  <th className="py-2.5 px-5">Student</th>
+                  <th className="py-2.5 px-5">Branch</th>
+                  <th className="py-2.5 px-5">Semester</th>
+                  <th className="py-2.5 px-5">CGPA</th>
+                  <th className="py-2.5 px-5">Attendance</th>
+                  <th className="py-2.5 px-5">Standing</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-700/40 text-sm">
+              <tbody className="divide-y divide-[#E4E4E7]">
                 {filteredStudents.length === 0 ? (
                   <tr>
-                    <td colSpan="6" className="py-8 text-center text-slate-500">
-                      No students match the search filter.
+                    <td colSpan="6" className="py-8 text-center text-[#52525B] text-sm">
+                      No students match your search.
                     </td>
                   </tr>
                 ) : (
                   filteredStudents.map((st) => (
-                    <tr key={st.id} className="hover:bg-slate-750/50 transition-colors">
-                      <td className="py-3 px-4">
-                        <div className="font-bold text-white">{st.name}</div>
-                        <div className="text-xs text-slate-400 font-mono">{st.email}</div>
+                    <tr key={st.id} className="hover:bg-[#F8F9FA]">
+                      <td className="py-3 px-5">
+                        <div className="font-medium text-[#18181B]">{st.name}</div>
+                        <div className="text-xs text-[#52525B] font-mono">{st.email}</div>
                       </td>
-                      <td className="py-3 px-4 text-xs text-slate-300">
-                        {st.branch}
-                      </td>
-                      <td className="py-3 px-4 font-mono text-slate-300">
+                      <td className="py-3 px-5 text-xs text-[#52525B]">{st.branch}</td>
+                      <td className="py-3 px-5 font-mono text-xs text-[#52525B]">
                         Sem {st.semester}
                       </td>
-                      <td className="py-3 px-4 font-mono font-bold text-indigo-300">
+                      <td className="py-3 px-5 font-mono font-semibold text-[#1E3A8A] tabular-nums">
                         {Number(st.cgpa).toFixed(2)}
                       </td>
-                      <td className="py-3 px-4 font-mono text-slate-300">
+                      <td className="py-3 px-5 font-mono text-[#18181B] tabular-nums">
                         {Number(st.attendance).toFixed(1)}%
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-3 px-5">
                         {st.status === 'At Risk' ? (
-                          <span className="px-2 py-0.5 rounded text-xs font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">
-                            At Risk
+                          <span className="px-2 py-0.5 rounded text-xs font-medium bg-red-50 text-[#B91C1C] border border-red-200">
+                            At risk
                           </span>
                         ) : (
-                          <span className="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                            Good Standing
+                          <span className="px-2 py-0.5 rounded text-xs font-medium bg-emerald-50 text-[#15803D] border border-emerald-200">
+                            Good standing
                           </span>
                         )}
                       </td>
@@ -387,8 +401,7 @@ export default function AdminAnalytics() {
               </tbody>
             </table>
           </div>
-        </div>
-
+        </section>
       </div>
     </div>
   );

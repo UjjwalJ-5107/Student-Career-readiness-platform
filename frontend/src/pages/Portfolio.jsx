@@ -2,36 +2,21 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { skillAPI, projectAPI, internshipAPI, BLUEPRINT_MOCK_DATA } from '../api/api';
-import {
-  FolderGit2,
-  Award,
-  Briefcase,
-  Plus,
-  Trash2,
-  Save,
-  CheckCircle2,
-  ExternalLink,
-  Layers,
-  Code2,
-  Loader2,
-  Sparkles
-} from 'lucide-react';
+import { Plus, Trash2, Loader2 } from 'lucide-react';
 
 export default function Portfolio() {
-  const { user, studentId, isDemoMode } = useAuth();
-  const { success, error, info } = useToast();
+  const { studentId, isDemoMode } = useAuth();
+  const { success, error } = useToast();
 
   const [loading, setLoading] = useState(true);
   const [savingSkill, setSavingSkill] = useState(false);
   const [savingProject, setSavingProject] = useState(false);
   const [savingInternship, setSavingInternship] = useState(false);
 
-  // Lists
   const [skills, setSkills] = useState(BLUEPRINT_MOCK_DATA.skills);
   const [projects, setProjects] = useState(BLUEPRINT_MOCK_DATA.projects);
   const [internships, setInternships] = useState(BLUEPRINT_MOCK_DATA.internships);
 
-  // Form states
   const [newSkill, setNewSkill] = useState({ skillName: '', level: 'Intermediate', evidenceCount: 2 });
   const [newProject, setNewProject] = useState({
     title: '',
@@ -82,7 +67,6 @@ export default function Portfolio() {
     loadData();
   }, [loadData]);
 
-  // Add Skill
   const handleAddSkill = async (e) => {
     e.preventDefault();
     if (!newSkill.skillName) return;
@@ -104,7 +88,7 @@ export default function Portfolio() {
       }
 
       setNewSkill({ skillName: '', level: 'Intermediate', evidenceCount: 2 });
-      success(`Technical skill "${payload.skillName}" saved!`);
+      success(`Skill "${payload.skillName}" added.`);
     } catch (err) {
       console.error('Failed to save skill:', err);
       error('Failed to add skill.');
@@ -125,7 +109,6 @@ export default function Portfolio() {
     }
   };
 
-  // Add Project
   const handleAddProject = async (e) => {
     e.preventDefault();
     if (!newProject.title) return;
@@ -153,7 +136,7 @@ export default function Portfolio() {
         techStack: 'Spring Boot, React, MySQL',
         complexity: 'Intermediate',
       });
-      success(`Portfolio project "${payload.title}" registered!`);
+      success(`Project "${payload.title}" added.`);
     } catch (err) {
       console.error('Failed to save project:', err);
       error('Failed to add project.');
@@ -174,7 +157,6 @@ export default function Portfolio() {
     }
   };
 
-  // Add Internship
   const handleAddInternship = async (e) => {
     e.preventDefault();
     if (!newInternship.companyType) return;
@@ -200,7 +182,7 @@ export default function Portfolio() {
         duration: 12,
         domain: 'Backend Software Development',
       });
-      success('Internship experience saved!');
+      success('Internship experience saved.');
     } catch (err) {
       console.error('Failed to save internship:', err);
       error('Failed to add internship.');
@@ -222,338 +204,330 @@ export default function Portfolio() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-900 py-8 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-7xl mx-auto space-y-8">
-        
+    <div className="min-h-screen bg-[#F8F9FA] py-7 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto space-y-6">
         {/* Header */}
-        <div className="p-6 rounded-3xl bg-slate-850/80 bg-slate-800/70 border border-slate-700/60 shadow-xl backdrop-blur-md">
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs uppercase font-extrabold tracking-widest text-emerald-400">
-              Blueprint Section 10 & 16 — Skills & Portfolio
-            </span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight flex items-center gap-3">
-            Technical Competencies & Project Portfolio
+        <div className="pb-5 border-b border-[#E4E4E7]">
+          <h1 className="font-serif text-2xl sm:text-3xl text-[#18181B] tracking-tight">
+            Portfolio & Skills
           </h1>
-          <p className="text-sm text-slate-400 mt-1 max-w-2xl">
-            Verified skills, software projects, and industrial internship history directly driving the machine learning placement readiness score.
+          <p className="text-sm text-[#52525B] mt-1 max-w-2xl">
+            Technical skills, software projects, and internship experience used to evaluate placement readiness.
           </p>
         </div>
 
-        {/* 1. Technical Competencies Section */}
-        <div className="p-6 rounded-2xl bg-slate-800/60 border border-slate-700/60 shadow-lg space-y-6">
-          <div className="flex items-center justify-between pb-4 border-b border-slate-700/50">
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-emerald-500/20 text-emerald-400">
-                <Award className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-lg font-bold text-white">Verified Technical Skills</h3>
-                <p className="text-xs text-slate-400">Evidence counts quantify practical problem solving and repositories</p>
-              </div>
+        {/* 1. Technical Skills */}
+        <section className="rounded-lg bg-white border border-[#E4E4E7]">
+          <div className="flex items-center justify-between px-5 py-4 border-b border-[#E4E4E7]">
+            <div>
+              <h2 className="font-serif text-lg text-[#18181B]">Verified Technical Skills</h2>
+              <p className="text-xs text-[#52525B]">
+                Evidence counts track completed projects or assessments per skill.
+              </p>
             </div>
-            <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
-              {skills.length} Competencies
+            <span className="text-xs font-medium px-2.5 py-1 rounded bg-[#F8F9FA] text-[#52525B] border border-[#E4E4E7]">
+              {skills.length} skills
             </span>
           </div>
 
-          {/* Add Skill Form */}
-          <form onSubmit={handleAddSkill} className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <input
-              type="text"
-              required
-              placeholder="Skill (e.g. Docker, Python, Spring Cloud)"
-              value={newSkill.skillName}
-              onChange={(e) => setNewSkill({ ...newSkill, skillName: e.target.value })}
-              className="sm:col-span-2 bg-slate-950/80 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-emerald-500"
-            />
-            <select
-              value={newSkill.level}
-              onChange={(e) => setNewSkill({ ...newSkill, level: e.target.value })}
-              className="bg-slate-950/80 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-emerald-500"
-            >
-              <option value="Beginner">Beginner</option>
-              <option value="Developing">Developing</option>
-              <option value="Intermediate">Intermediate</option>
-              <option value="Advanced">Advanced</option>
-            </select>
-            <div className="flex gap-2">
-              <input
-                type="number"
-                min="1"
-                max="20"
-                required
-                placeholder="Evidences"
-                value={newSkill.evidenceCount}
-                onChange={(e) => setNewSkill({ ...newSkill, evidenceCount: e.target.value })}
-                className="w-20 bg-slate-950/80 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-slate-100 font-mono text-center"
-              />
-              <button
-                type="submit"
-                disabled={savingSkill}
-                className="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition-all shadow-md shadow-emerald-600/20 disabled:opacity-50"
-              >
-                {savingSkill ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
-                <span>Add</span>
-              </button>
-            </div>
-          </form>
-
-          {/* Skill Badges Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5 pt-2">
-            {skills.map((s, idx) => (
-              <div
-                key={s.id || idx}
-                className="flex items-center justify-between p-3.5 rounded-xl bg-slate-950/50 border border-slate-800 text-xs shadow-sm hover:border-slate-700 transition-colors"
-              >
-                <div>
-                  <h4 className="font-bold text-slate-100">{s.skillName}</h4>
-                  <div className="flex items-center gap-2 mt-1">
-                    <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
-                      {s.level}
-                    </span>
-                    <span className="text-[10px] font-mono font-bold text-emerald-400">
-                      {s.evidenceCount} {s.evidenceCount === 1 ? 'evidence' : 'evidences'}
-                    </span>
-                  </div>
-                </div>
-                <button
-                  onClick={() => handleDeleteSkill(s.id, idx)}
-                  className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
-                  title="Remove skill"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* 2. Capstone & Portfolio Projects Section */}
-        <div className="p-6 rounded-2xl bg-slate-800/60 border border-slate-700/60 shadow-lg space-y-6">
-          <div className="flex items-center justify-between pb-4 border-b border-slate-700/50">
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-indigo-500/20 text-indigo-400">
-                <FolderGit2 className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-lg font-bold text-white">Capstone & Portfolio Projects</h3>
-                <p className="text-xs text-slate-400">Practical software engineering artifacts evidencing full-stack proficiency</p>
-              </div>
-            </div>
-            <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-indigo-500/10 text-indigo-300 border border-indigo-500/20">
-              {projects.length} Projects
-            </span>
-          </div>
-
-          {/* Add Project Form */}
-          <form onSubmit={handleAddProject} className="grid grid-cols-1 sm:grid-cols-4 gap-3.5 p-4 rounded-xl bg-slate-950/40 border border-slate-800 text-xs">
-            <div className="sm:col-span-2">
-              <label className="block text-slate-400 font-semibold mb-1">Project Title</label>
+          <div className="p-5 border-b border-[#E4E4E7] bg-[#F8F9FA]/50">
+            <form onSubmit={handleAddSkill} className="grid grid-cols-1 sm:grid-cols-4 gap-3">
               <input
                 type="text"
                 required
-                placeholder="e.g. Distributed Consensus Engine"
-                value={newProject.title}
-                onChange={(e) => setNewProject({ ...newProject, title: e.target.value })}
-                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 focus:outline-none focus:border-indigo-500"
+                placeholder="Skill (e.g. Docker, Python, Spring Cloud)"
+                value={newSkill.skillName}
+                onChange={(e) => setNewSkill({ ...newSkill, skillName: e.target.value })}
+                className="sm:col-span-2 input-control"
               />
-            </div>
-
-            <div>
-              <label className="block text-slate-400 font-semibold mb-1">Domain</label>
               <select
-                value={newProject.domain}
-                onChange={(e) => setNewProject({ ...newProject, domain: e.target.value })}
-                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100"
-              >
-                <option value="Full-Stack Web & AI">Full-Stack Web & AI</option>
-                <option value="Systems & Networking">Systems & Networking</option>
-                <option value="Cloud Application">Cloud Application</option>
-                <option value="Mobile Development">Mobile Development</option>
-                <option value="Machine Learning / Data">Machine Learning / Data</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-slate-400 font-semibold mb-1">Complexity</label>
-              <select
-                value={newProject.complexity}
-                onChange={(e) => setNewProject({ ...newProject, complexity: e.target.value })}
-                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100"
+                value={newSkill.level}
+                onChange={(e) => setNewSkill({ ...newSkill, level: e.target.value })}
+                className="select-control"
               >
                 <option value="Beginner">Beginner</option>
+                <option value="Developing">Developing</option>
                 <option value="Intermediate">Intermediate</option>
                 <option value="Advanced">Advanced</option>
               </select>
-            </div>
+              <div className="flex gap-2">
+                <input
+                  type="number"
+                  min="1"
+                  max="20"
+                  required
+                  placeholder="Count"
+                  value={newSkill.evidenceCount}
+                  onChange={(e) => setNewSkill({ ...newSkill, evidenceCount: e.target.value })}
+                  className="w-20 input-control font-mono text-center"
+                />
+                <button type="submit" disabled={savingSkill} className="btn-navy flex-1">
+                  {savingSkill ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  )}
+                  <span>Add</span>
+                </button>
+              </div>
+            </form>
+          </div>
 
-            <div className="sm:col-span-3">
-              <label className="block text-slate-400 font-semibold mb-1">Technology Stack</label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. Java, Spring Boot, React, FastAPI, MySQL"
-                value={newProject.techStack}
-                onChange={(e) => setNewProject({ ...newProject, techStack: e.target.value })}
-                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100"
-              />
-            </div>
-
-            <div className="flex items-end">
-              <button
-                type="submit"
-                disabled={savingProject}
-                className="w-full py-2 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold flex items-center justify-center gap-1.5 transition-all shadow-md shadow-indigo-600/20 disabled:opacity-50"
+          <div className="divide-y divide-[#E4E4E7]">
+            {skills.map((s, idx) => (
+              <div
+                key={s.id || idx}
+                className="flex items-center justify-between px-5 py-3 text-sm hover:bg-[#F8F9FA]"
               >
-                {savingProject ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
-                <span>Register Project</span>
-              </button>
-            </div>
-          </form>
+                <div className="flex items-center gap-3 flex-wrap">
+                  <span className="font-medium text-[#18181B]">{s.skillName}</span>
+                  <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-[#F8F9FA] text-[#52525B] border border-[#E4E4E7]">
+                    {s.level}
+                  </span>
+                </div>
 
-          {/* Projects Cards List */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="flex items-center gap-4">
+                  <span className="text-xs font-mono text-[#15803D] font-medium">
+                    {s.evidenceCount} {s.evidenceCount === 1 ? 'evidence' : 'evidences'}
+                  </span>
+                  <button
+                    onClick={() => handleDeleteSkill(s.id, idx)}
+                    className="p-1 text-zinc-400 hover:text-[#B91C1C] transition-colors"
+                    title="Remove skill"
+                    aria-label={`Remove ${s.skillName}`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* 2. Projects */}
+        <section className="rounded-lg bg-white border border-[#E4E4E7]">
+          <div className="flex items-center justify-between px-5 py-4 border-b border-[#E4E4E7]">
+            <div>
+              <h2 className="font-serif text-lg text-[#18181B]">Projects</h2>
+              <p className="text-xs text-[#52525B]">
+                Capstone and engineering work demonstrating applied skills.
+              </p>
+            </div>
+            <span className="text-xs font-medium px-2.5 py-1 rounded bg-[#F8F9FA] text-[#52525B] border border-[#E4E4E7]">
+              {projects.length} projects
+            </span>
+          </div>
+
+          <div className="p-5 border-b border-[#E4E4E7] bg-[#F8F9FA]/50">
+            <form onSubmit={handleAddProject} className="grid grid-cols-1 sm:grid-cols-4 gap-3.5">
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-medium text-[#52525B] mb-1">
+                  Project Title
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Distributed Consensus Engine"
+                  value={newProject.title}
+                  onChange={(e) => setNewProject({ ...newProject, title: e.target.value })}
+                  className="input-control"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#52525B] mb-1">Domain</label>
+                <select
+                  value={newProject.domain}
+                  onChange={(e) => setNewProject({ ...newProject, domain: e.target.value })}
+                  className="select-control"
+                >
+                  <option value="Full-Stack Web & AI">Full-Stack Web & AI</option>
+                  <option value="Systems & Networking">Systems & Networking</option>
+                  <option value="Cloud Application">Cloud Application</option>
+                  <option value="Mobile Development">Mobile Development</option>
+                  <option value="Machine Learning / Data">Machine Learning / Data</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#52525B] mb-1">Complexity</label>
+                <select
+                  value={newProject.complexity}
+                  onChange={(e) => setNewProject({ ...newProject, complexity: e.target.value })}
+                  className="select-control"
+                >
+                  <option value="Beginner">Beginner</option>
+                  <option value="Intermediate">Intermediate</option>
+                  <option value="Advanced">Advanced</option>
+                </select>
+              </div>
+
+              <div className="sm:col-span-3">
+                <label className="block text-xs font-medium text-[#52525B] mb-1">
+                  Technology Stack
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Java, Spring Boot, React, MySQL"
+                  value={newProject.techStack}
+                  onChange={(e) => setNewProject({ ...newProject, techStack: e.target.value })}
+                  className="input-control"
+                />
+              </div>
+
+              <div className="flex items-end">
+                <button type="submit" disabled={savingProject} className="btn-navy w-full">
+                  {savingProject ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  )}
+                  <span>Add Project</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div className="divide-y divide-[#E4E4E7]">
             {projects.map((p, idx) => (
               <div
                 key={p.id || idx}
-                className="p-5 rounded-xl bg-slate-950/60 border border-slate-800 hover:border-slate-750 transition-all flex flex-col justify-between"
+                className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#F8F9FA]"
               >
-                <div>
-                  <div className="flex items-start justify-between gap-3">
-                    <h4 className="font-extrabold text-white text-sm">{p.title}</h4>
-                    <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded border ${
-                      p.complexity === 'Advanced'
-                        ? 'bg-purple-500/20 text-purple-300 border-purple-500/30'
-                        : 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30'
-                    }`}>
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <h4 className="font-semibold text-sm text-[#18181B]">{p.title}</h4>
+                    <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-[#F8F9FA] text-[#1E3A8A] border border-[#E4E4E7]">
                       {p.complexity}
                     </span>
+                    <span className="text-xs text-[#52525B]">{p.domain}</span>
                   </div>
-                  <p className="text-xs text-indigo-400 font-medium mt-1">{p.domain}</p>
-                  <div className="mt-3 flex flex-wrap gap-1.5">
+
+                  <div className="flex flex-wrap gap-1.5">
                     {p.techStack.split(',').map((t, i) => (
-                      <span key={i} className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-900 border border-slate-750 text-slate-300">
+                      <span
+                        key={i}
+                        className="text-[11px] font-mono px-2 py-0.5 rounded bg-[#F8F9FA] border border-[#E4E4E7] text-[#52525B]"
+                      >
                         {t.trim()}
                       </span>
                     ))}
                   </div>
                 </div>
 
-                <div className="mt-4 pt-3 border-t border-slate-850 flex items-center justify-between text-xs">
-                  <span className="text-[11px] text-slate-500">Verified capstone portfolio item</span>
-                  <button
-                    onClick={() => handleDeleteProject(p.id, idx)}
-                    className="text-slate-500 hover:text-rose-400 p-1 transition-colors"
-                    title="Remove project"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                <button
+                  onClick={() => handleDeleteProject(p.id, idx)}
+                  className="self-end sm:self-center text-zinc-400 hover:text-[#B91C1C] p-1.5 transition-colors"
+                  title="Remove project"
+                  aria-label={`Remove ${p.title}`}
+                >
+                  <Trash2 className="w-4 h-4" strokeWidth={1.75} />
+                </button>
               </div>
             ))}
           </div>
-        </div>
+        </section>
 
-        {/* 3. Industry Experience & Internships */}
-        <div className="p-6 rounded-2xl bg-slate-800/60 border border-slate-700/60 shadow-lg space-y-6">
-          <div className="flex items-center justify-between pb-4 border-b border-slate-700/50">
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-amber-500/20 text-amber-400">
-                <Briefcase className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-lg font-bold text-white">Industrial Internships & Training</h3>
-                <p className="text-xs text-slate-400">Commercial work experience in software engineering and development</p>
-              </div>
+        {/* 3. Internships */}
+        <section className="rounded-lg bg-white border border-[#E4E4E7]">
+          <div className="flex items-center justify-between px-5 py-4 border-b border-[#E4E4E7]">
+            <div>
+              <h2 className="font-serif text-lg text-[#18181B]">Internships & Training</h2>
+              <p className="text-xs text-[#52525B]">
+                Industry internships and practical software engineering experience.
+              </p>
             </div>
-            <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-300 border border-amber-500/20">
-              {internships.length} Recorded
+            <span className="text-xs font-medium px-2.5 py-1 rounded bg-[#F8F9FA] text-[#52525B] border border-[#E4E4E7]">
+              {internships.length} recorded
             </span>
           </div>
 
-          {/* Add Internship Form */}
-          <form onSubmit={handleAddInternship} className="grid grid-cols-1 sm:grid-cols-4 gap-3.5 text-xs">
-            <div>
-              <label className="block text-slate-400 font-semibold mb-1">Company / Organization Type</label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. Fintech Startup, Product Firm"
-                value={newInternship.companyType}
-                onChange={(e) => setNewInternship({ ...newInternship, companyType: e.target.value })}
-                className="w-full bg-slate-950/80 border border-slate-700 rounded-xl px-3 py-2 text-slate-100"
-              />
-            </div>
+          <div className="p-5 border-b border-[#E4E4E7] bg-[#F8F9FA]/50">
+            <form onSubmit={handleAddInternship} className="grid grid-cols-1 sm:grid-cols-4 gap-3.5">
+              <div>
+                <label className="block text-xs font-medium text-[#52525B] mb-1">
+                  Organization Type
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Fintech Startup, Product Firm"
+                  value={newInternship.companyType}
+                  onChange={(e) => setNewInternship({ ...newInternship, companyType: e.target.value })}
+                  className="input-control"
+                />
+              </div>
 
-            <div>
-              <label className="block text-slate-400 font-semibold mb-1">Duration (weeks)</label>
-              <input
-                type="number"
-                min="1"
-                max="52"
-                required
-                value={newInternship.duration}
-                onChange={(e) => setNewInternship({ ...newInternship, duration: e.target.value })}
-                className="w-full bg-slate-950/80 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 font-mono"
-              />
-            </div>
+              <div>
+                <label className="block text-xs font-medium text-[#52525B] mb-1">
+                  Duration (weeks)
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max="52"
+                  required
+                  value={newInternship.duration}
+                  onChange={(e) => setNewInternship({ ...newInternship, duration: e.target.value })}
+                  className="input-control font-mono"
+                />
+              </div>
 
-            <div>
-              <label className="block text-slate-400 font-semibold mb-1">Technical Domain</label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. Backend Development, DevOps"
-                value={newInternship.domain}
-                onChange={(e) => setNewInternship({ ...newInternship, domain: e.target.value })}
-                className="w-full bg-slate-950/80 border border-slate-700 rounded-xl px-3 py-2 text-slate-100"
-              />
-            </div>
+              <div>
+                <label className="block text-xs font-medium text-[#52525B] mb-1">Domain</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Backend Development"
+                  value={newInternship.domain}
+                  onChange={(e) => setNewInternship({ ...newInternship, domain: e.target.value })}
+                  className="input-control"
+                />
+              </div>
 
-            <div className="flex items-end">
-              <button
-                type="submit"
-                disabled={savingInternship}
-                className="w-full py-2 px-4 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-semibold flex items-center justify-center gap-1.5 transition-all shadow-md shadow-amber-600/20 disabled:opacity-50"
-              >
-                {savingInternship ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
-                <span>Log Experience</span>
-              </button>
-            </div>
-          </form>
+              <div className="flex items-end">
+                <button type="submit" disabled={savingInternship} className="btn-navy w-full">
+                  {savingInternship ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  )}
+                  <span>Add Experience</span>
+                </button>
+              </div>
+            </form>
+          </div>
 
-          {/* Internships List */}
-          <div className="space-y-3">
+          <div className="divide-y divide-[#E4E4E7]">
             {internships.map((int, idx) => (
               <div
                 key={int.id || idx}
-                className="flex items-center justify-between p-4 rounded-xl bg-slate-950/50 border border-slate-800 text-xs"
+                className="flex items-center justify-between px-5 py-4 text-sm hover:bg-[#F8F9FA]"
               >
                 <div className="flex items-center gap-4">
-                  <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 font-bold font-mono">
+                  <div className="px-2.5 py-1 rounded bg-[#F8F9FA] border border-[#E4E4E7] text-xs font-mono font-semibold text-[#18181B]">
                     {Math.round(int.duration / 4)}m
                   </div>
                   <div>
-                    <h4 className="font-bold text-white text-sm">{int.companyType}</h4>
-                    <p className="text-slate-400 text-xs mt-0.5">
-                      Domain: <strong className="text-slate-200">{int.domain}</strong> • Duration: <strong className="text-slate-200">{int.duration} weeks</strong> ({Math.round(int.duration / 4)} months)
+                    <h4 className="font-semibold text-[#18181B]">{int.companyType}</h4>
+                    <p className="text-xs text-[#52525B] mt-0.5">
+                      {int.domain} · {int.duration} weeks
                     </p>
                   </div>
                 </div>
                 <button
                   onClick={() => handleDeleteInternship(int.id, idx)}
-                  className="text-slate-500 hover:text-rose-400 p-1.5 rounded-lg hover:bg-rose-500/10 transition-colors"
+                  className="text-zinc-400 hover:text-[#B91C1C] p-1.5 transition-colors"
                   title="Remove internship"
+                  aria-label={`Remove ${int.companyType}`}
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <Trash2 className="w-4 h-4" strokeWidth={1.75} />
                 </button>
               </div>
             ))}
           </div>
-
-        </div>
-
+        </section>
       </div>
     </div>
   );

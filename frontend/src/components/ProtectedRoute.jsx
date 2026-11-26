@@ -9,9 +9,9 @@ export default function ProtectedRoute({ children }) {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center text-slate-300">
-        <Loader2 className="w-10 h-10 text-indigo-500 animate-spin mb-4" />
-        <p className="text-sm font-medium tracking-wide">Validating session...</p>
+      <div className="min-h-screen bg-[#F8F9FA] flex flex-col items-center justify-center text-zinc-500">
+        <Loader2 className="w-8 h-8 text-[#1E3A8A] animate-spin mb-4" />
+        <p className="text-sm font-medium">Validating session…</p>
       </div>
     );
   }

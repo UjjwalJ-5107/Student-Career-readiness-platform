@@ -2,33 +2,49 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { recommendationAPI, BLUEPRINT_MOCK_DATA } from '../api/api';
-import { 
-  CheckCircle2, 
-  Clock, 
-  AlertCircle, 
-  ListFilter, 
-  Sparkles, 
-  ArrowUpRight, 
-  RotateCcw,
-  BookOpen,
-  Check,
-  PlayCircle,
-  HelpCircle
-} from 'lucide-react';
+import { Check, CheckCircle2, PlayCircle, RotateCcw } from 'lucide-react';
 
 const RULE_DESCRIPTIONS = [
-  { rule: 'Rule 1: Low Attendance Alert', condition: 'Attendance < 75%', action: 'Triggers mandatory faculty mentorship & attendance recovery plan' },
-  { rule: 'Rule 2: Academic Decline Alert', condition: 'Current CGPA drops > 0.5 below prior semester', action: 'Triggers academic remediation counseling' },
-  { rule: 'Rule 3: Diagnostic DSA Deficit', condition: 'DSA Assessment < 60%', action: 'Generates targeted algorithmic practice plan (Arrays, Trees, DP)' },
-  { rule: 'Rule 4: Diagnostic DBMS Deficit', condition: 'DBMS Assessment < 60%', action: 'Generates SQL joins & normalization practice plan' },
-  { rule: 'Rule 5: Capstone Portfolio Gap', condition: 'Zero verified projects in portfolio', action: 'Generates capstone project milestone schedule' },
-  { rule: 'Rule 6: Quantitative Aptitude Gap', condition: 'Aptitude Diagnostic < 60%', action: 'Recommends campus quantitative reasoning drills' },
-  { rule: 'Rule 7: Placement Fast-Track', condition: 'Placement Readiness ≥ 80%', action: 'Fast-tracks student to Tier-1 company mock technical interviews' },
+  {
+    rule: 'Low Attendance',
+    condition: 'Attendance < 75%',
+    action: 'Triggers faculty check-in and attendance recovery schedule.',
+  },
+  {
+    rule: 'Academic Decline',
+    condition: 'CGPA drop > 0.5',
+    action: 'Flags coursework review and academic mentoring.',
+  },
+  {
+    rule: 'DSA Skill Gap',
+    condition: 'DSA < 60%',
+    action: 'Assigns arrays, trees, and dynamic programming practice plan.',
+  },
+  {
+    rule: 'DBMS Skill Gap',
+    condition: 'DBMS < 60%',
+    action: 'Assigns SQL joins, indexing, and normalization review.',
+  },
+  {
+    rule: 'Portfolio Gap',
+    condition: '0 verified projects',
+    action: 'Schedules milestone deliverables for a capstone project.',
+  },
+  {
+    rule: 'Aptitude Gap',
+    condition: 'Aptitude < 60%',
+    action: 'Recommends timed quantitative reasoning practice.',
+  },
+  {
+    rule: 'Interview Fast-Track',
+    condition: 'Readiness ≥ 80%',
+    action: 'Unlocks mock technical interviews for upcoming placement drives.',
+  },
 ];
 
 export default function ActionPlan() {
   const { studentId, isDemoMode } = useAuth();
-  const { success, error, info } = useToast();
+  const { success, error } = useToast();
 
   const [recommendations, setRecommendations] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -51,7 +67,7 @@ export default function ActionPlan() {
         setRecommendations(BLUEPRINT_MOCK_DATA.recommendations || []);
       }
     } catch (err) {
-      console.warn('Failed to fetch recommendations from API, using blueprint defaults:', err);
+      console.warn('Failed to fetch recommendations from API, using defaults:', err);
       setRecommendations(BLUEPRINT_MOCK_DATA.recommendations || []);
     } finally {
       setLoading(false);
@@ -70,99 +86,97 @@ export default function ActionPlan() {
       setRecommendations((prev) =>
         prev.map((rec) => (rec.id === id ? { ...rec, status: newStatus } : rec))
       );
-      success(`Action item status updated to ${newStatus}.`);
+      success(`Task marked as ${newStatus.toLowerCase().replace('_', ' ')}.`);
     } catch (err) {
       error('Failed to update recommendation status.');
     }
   };
 
   const filteredRecs = recommendations.filter((rec) => {
-    const matchCategory = filterCategory === 'ALL' || (rec.category || '').toUpperCase() === filterCategory;
-    const matchPriority = filterPriority === 'ALL' || (rec.priority || '').toUpperCase() === filterPriority;
+    const matchCategory =
+      filterCategory === 'ALL' || (rec.category || '').toUpperCase() === filterCategory;
+    const matchPriority =
+      filterPriority === 'ALL' || (rec.priority || '').toUpperCase() === filterPriority;
     return matchCategory && matchPriority;
   });
 
   const completedCount = recommendations.filter((r) => r.status === 'COMPLETED').length;
-  const highPriorityCount = recommendations.filter((r) => (r.priority || '').toUpperCase() === 'HIGH').length;
+  const highPriorityCount = recommendations.filter(
+    (r) => (r.priority || '').toUpperCase() === 'HIGH'
+  ).length;
 
   return (
-    <div className="min-h-screen bg-slate-900 py-8 px-4 sm:px-6 lg:px-8 text-slate-100">
-      <div className="max-w-7xl mx-auto space-y-8">
-        
-        {/* Header Banner */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 p-6 rounded-3xl bg-slate-800/70 border border-slate-700/60 shadow-xl backdrop-blur-md">
+    <div className="min-h-screen bg-[#F8F9FA] py-7 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto space-y-6">
+        {/* Header */}
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-[#E4E4E7]">
           <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="text-xs uppercase font-extrabold tracking-widest text-indigo-400">
-                Decision Engine & Prescriptive Intervention
-              </span>
-              <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
-              <span className="text-xs text-slate-400">Blueprint Section 9 To-Do Hub</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight flex items-center gap-3">
-              Action Plan & Recommendations Hub
+            <h1 className="font-serif text-2xl sm:text-3xl text-[#18181B] tracking-tight">
+              Action Plan
             </h1>
-            <p className="text-sm text-slate-400 mt-1">
-              Deterministic, explainable rule engine that inspects attendance, diagnostic tests, and portfolio gaps to generate personalized next steps.
+            <p className="text-sm text-[#52525B] mt-1 max-w-2xl">
+              Prioritized tasks derived from attendance thresholds, diagnostic assessments, and portfolio coverage.
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="p-3 px-4 rounded-2xl bg-slate-900/80 border border-slate-700 text-center">
-              <span className="text-[10px] font-bold uppercase text-slate-400 block">Completed</span>
-              <span className="text-xl font-black font-mono text-emerald-400">{completedCount} / {recommendations.length}</span>
+          <div className="flex items-center gap-4">
+            <div className="px-4 py-2 rounded-lg bg-white border border-[#E4E4E7] text-right">
+              <span className="text-[11px] text-[#52525B] block">Completed</span>
+              <span className="font-serif text-xl text-[#15803D] tabular-nums">
+                {completedCount}/{recommendations.length}
+              </span>
             </div>
-            <div className="p-3 px-4 rounded-2xl bg-slate-900/80 border border-slate-700 text-center">
-              <span className="text-[10px] font-bold uppercase text-slate-400 block">High Priority</span>
-              <span className="text-xl font-black font-mono text-rose-400">{highPriorityCount}</span>
+            <div className="px-4 py-2 rounded-lg bg-white border border-[#E4E4E7] text-right">
+              <span className="text-[11px] text-[#52525B] block">High priority</span>
+              <span className="font-serif text-xl text-[#B91C1C] tabular-nums">
+                {highPriorityCount}
+              </span>
             </div>
           </div>
         </div>
 
         {/* Filter Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-2xl bg-slate-800/60 border border-slate-700/50">
-          {/* Category Filter */}
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs font-bold text-slate-400 uppercase mr-1">Category:</span>
+        <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-lg bg-white border border-[#E4E4E7]">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-xs font-medium text-[#52525B] mr-1">Category:</span>
             {['ALL', 'DSA', 'DBMS', 'PORTFOLIO', 'ATTENDANCE'].map((cat) => (
               <button
                 key={cat}
                 onClick={() => setFilterCategory(cat)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
+                className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
                   filterCategory === cat
-                    ? 'bg-indigo-600 text-white shadow-md'
-                    : 'bg-slate-900/60 text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+                    ? 'bg-[#1E3A8A] text-white'
+                    : 'bg-[#F8F9FA] text-[#52525B] hover:text-[#18181B] border border-[#E4E4E7]'
                 }`}
               >
-                {cat}
+                {cat === 'ALL' ? 'All' : cat}
               </button>
             ))}
           </div>
 
-          {/* Priority Filter */}
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs font-bold text-slate-400 uppercase mr-1">Priority:</span>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-xs font-medium text-[#52525B] mr-1">Priority:</span>
             {['ALL', 'HIGH', 'MEDIUM', 'LOW'].map((prio) => (
               <button
                 key={prio}
                 onClick={() => setFilterPriority(prio)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
+                className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
                   filterPriority === prio
-                    ? 'bg-purple-600 text-white shadow-md'
-                    : 'bg-slate-900/60 text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+                    ? 'bg-[#1E3A8A] text-white'
+                    : 'bg-[#F8F9FA] text-[#52525B] hover:text-[#18181B] border border-[#E4E4E7]'
                 }`}
               >
-                {prio}
+                {prio === 'ALL' ? 'All' : prio.charAt(0) + prio.slice(1).toLowerCase()}
               </button>
             ))}
           </div>
         </div>
 
         {/* Action Items List */}
-        <div className="space-y-3.5">
+        <div className="rounded-lg bg-white border border-[#E4E4E7] divide-y divide-[#E4E4E7]">
           {filteredRecs.length === 0 ? (
-            <div className="p-12 text-center rounded-3xl bg-slate-800/60 border border-slate-700 text-slate-400">
-              No recommendations match the selected filters.
+            <div className="p-10 text-center text-sm text-[#52525B]">
+              No action items match the selected filters.
             </div>
           ) : (
             filteredRecs.map((rec) => {
@@ -174,69 +188,71 @@ export default function ActionPlan() {
               return (
                 <div
                   key={rec.id}
-                  className={`p-5 rounded-2xl border transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 ${
-                    isCompleted
-                      ? 'bg-slate-850/40 border-slate-800 opacity-60'
-                      : 'bg-slate-800/80 border-slate-700/60 hover:border-slate-600 shadow-md'
+                  className={`px-5 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition-colors ${
+                    isCompleted ? 'bg-[#F8F9FA]/60' : 'hover:bg-[#F8F9FA]'
                   }`}
                 >
-                  <div className="flex items-start gap-4 flex-1">
+                  <div className="flex items-start gap-3.5 flex-1">
                     <button
-                      onClick={() => handleUpdateStatus(rec.id, isCompleted ? 'PENDING' : 'COMPLETED')}
-                      className={`mt-0.5 w-6 h-6 rounded-lg border flex items-center justify-center transition-colors ${
+                      onClick={() =>
+                        handleUpdateStatus(rec.id, isCompleted ? 'PENDING' : 'COMPLETED')
+                      }
+                      className={`mt-0.5 w-5 h-5 rounded border flex items-center justify-center transition-colors flex-shrink-0 ${
                         isCompleted
-                          ? 'bg-emerald-600 border-emerald-500 text-white'
-                          : 'border-slate-600 hover:border-indigo-500 text-transparent hover:text-indigo-400'
+                          ? 'bg-[#15803D] border-[#15803D] text-white'
+                          : 'border-zinc-300 bg-white hover:border-[#1E3A8A] text-transparent hover:text-[#1E3A8A]'
                       }`}
                       title={isCompleted ? 'Mark Pending' : 'Mark Completed'}
+                      aria-label={`Toggle ${rec.action}`}
                     >
-                      <Check className="w-4 h-4 stroke-[3]" />
+                      <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                     </button>
 
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2.5 flex-wrap">
-                        {/* Priority Badge */}
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
-                            isHigh
-                              ? 'bg-rose-500/10 text-rose-400 border border-rose-500/30'
-                              : isMedium
-                              ? 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
-                              : 'bg-slate-700/50 text-slate-300'
-                          }`}
-                        >
-                          {rec.priority || 'MEDIUM'}
-                        </span>
-
-                        {/* Category Badge */}
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-indigo-500/10 text-indigo-300 border border-indigo-500/20">
-                          {rec.category || 'GENERAL'}
-                        </span>
-
-                        {/* Status Badge */}
-                        <span className="text-[11px] text-slate-400">
-                          Status: <strong className="text-slate-200">{rec.status || 'PENDING'}</strong>
-                        </span>
-                      </div>
-
+                    <div className="space-y-1.5">
                       <p
-                        className={`text-sm font-semibold ${
-                          isCompleted ? 'line-through text-slate-500' : 'text-white'
+                        className={`text-sm font-medium ${
+                          isCompleted ? 'line-through text-zinc-400' : 'text-[#18181B]'
                         }`}
                       >
                         {rec.action}
                       </p>
+
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span
+                          className={`px-2 py-0.5 rounded text-[11px] font-medium border ${
+                            isHigh
+                              ? 'bg-red-50 text-[#B91C1C] border-red-200'
+                              : isMedium
+                              ? 'bg-amber-50 text-[#B45309] border-amber-200'
+                              : 'bg-[#F8F9FA] text-[#52525B] border-[#E4E4E7]'
+                          }`}
+                        >
+                          {rec.priority
+                            ? rec.priority.charAt(0) + rec.priority.slice(1).toLowerCase()
+                            : 'Medium'}
+                        </span>
+
+                        <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-[#F8F9FA] text-[#52525B] border border-[#E4E4E7]">
+                          {rec.category || 'General'}
+                        </span>
+
+                        <span className="text-[11px] text-[#52525B]">
+                          Status:{' '}
+                          <span className="font-medium text-[#18181B]">
+                            {(rec.status || 'PENDING').replace('_', ' ')}
+                          </span>
+                        </span>
+                      </div>
                     </div>
                   </div>
 
-                  {/* Action Controls */}
                   <div className="flex items-center gap-2 self-end sm:self-center">
                     {!isCompleted && !isInProgress && (
                       <button
                         onClick={() => handleUpdateStatus(rec.id, 'IN_PROGRESS')}
-                        className="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-650 text-xs font-bold text-slate-300 flex items-center gap-1.5 transition-colors"
+                        className="btn-secondary text-xs py-1.5 px-3"
                       >
-                        <PlayCircle className="w-3.5 h-3.5 text-indigo-400" />
+                        <PlayCircle className="w-3.5 h-3.5 text-[#1E3A8A]" strokeWidth={1.75} />
                         <span>Start</span>
                       </button>
                     )}
@@ -244,17 +260,17 @@ export default function ActionPlan() {
                     {!isCompleted ? (
                       <button
                         onClick={() => handleUpdateStatus(rec.id, 'COMPLETED')}
-                        className="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white flex items-center gap-1.5 shadow-md shadow-indigo-600/25 transition-colors"
+                        className="btn-navy text-xs py-1.5 px-3"
                       >
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>Done</span>
+                        <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+                        <span>Complete</span>
                       </button>
                     ) : (
                       <button
                         onClick={() => handleUpdateStatus(rec.id, 'PENDING')}
-                        className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-400 flex items-center gap-1.5 transition-colors"
+                        className="btn-secondary text-xs py-1.5 px-3"
                       >
-                        <RotateCcw className="w-3.5 h-3.5" />
+                        <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} />
                         <span>Reopen</span>
                       </button>
                     )}
@@ -265,33 +281,32 @@ export default function ActionPlan() {
           )}
         </div>
 
-        {/* 7 Rule Deterministic Engine Overview Box */}
-        <div className="p-6 rounded-3xl bg-slate-800/80 border border-slate-700/60 shadow-xl space-y-4">
-          <div className="flex items-center gap-2">
-            <BookOpen className="w-5 h-5 text-indigo-400" />
-            <h2 className="text-base font-bold text-white">
-              7 Explainable Heuristic Rules in Decision Engine
-            </h2>
+        {/* Rule Criteria Table */}
+        <div className="rounded-lg bg-white border border-[#E4E4E7] overflow-hidden">
+          <div className="px-5 py-4 border-b border-[#E4E4E7]">
+            <h2 className="font-serif text-lg text-[#18181B]">Recommendation Rules</h2>
+            <p className="text-xs text-[#52525B] mt-0.5">
+              Deterministic rules evaluated against student records to generate action items.
+            </p>
           </div>
-          <p className="text-xs text-slate-400">
-            Unlike "black box" recommendations, our rule engine is fully deterministic, auditable by faculty, and tied to documented academic benchmarks.
-          </p>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-2">
+          <div className="divide-y divide-[#E4E4E7]">
             {RULE_DESCRIPTIONS.map((r, i) => (
-              <div key={i} className="p-3.5 rounded-2xl bg-slate-900/60 border border-slate-750 text-xs space-y-1">
-                <div className="flex items-center justify-between text-slate-300">
-                  <span className="font-bold text-indigo-300">{r.rule}</span>
-                  <span className="font-mono text-[10px] text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
+              <div
+                key={i}
+                className="px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs hover:bg-[#F8F9FA]"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="font-semibold text-[#18181B] w-36 flex-shrink-0">{r.rule}</span>
+                  <span className="font-mono text-[11px] text-[#B45309] bg-amber-50 px-2 py-0.5 rounded border border-amber-200 flex-shrink-0">
                     {r.condition}
                   </span>
                 </div>
-                <p className="text-slate-400 text-[11px] leading-relaxed">{r.action}</p>
+                <p className="text-[#52525B]">{r.action}</p>
               </div>
             ))}
           </div>
         </div>
-
       </div>
     </div>
   );

@@ -2,65 +2,60 @@ import React from 'react';
 
 /**
  * SuccessScoreRing
- * Renders the Header Metric: "Student Success Score" (e.g. 74/100)
- * featuring an animated dynamic SVG circular progress ring and state indicator.
+ * Renders the primary Career Readiness Score inside a crisp editorial surface.
  */
-export default function SuccessScoreRing({ score = 74, max = 100, size = 160, strokeWidth = 14 }) {
-  // Clamping score between 0 and max
+export default function SuccessScoreRing({ score = 74, max = 100, size = 128, strokeWidth = 10 }) {
   const normalizedScore = Math.max(0, Math.min(score, max));
   const percentage = Math.round((normalizedScore / max) * 100);
 
-  // SVG Geometry
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference - (percentage / 100) * circumference;
 
-  // Determine dynamic ring color and status label
-  let ringColor = 'stroke-indigo-500';
-  let glowColor = 'rgba(99, 102, 241, 0.25)';
-  let statusBadge = { text: 'Strong Benchmark', bg: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20' };
+  let ringColor = 'stroke-[#1E3A8A]';
+  let statusBadge = {
+    text: 'Strong benchmark',
+    style: 'bg-[#F8F9FA] text-[#1E3A8A] border-[#E4E4E7]',
+  };
 
   if (percentage >= 75) {
-    ringColor = 'stroke-emerald-500';
-    glowColor = 'rgba(16, 185, 129, 0.25)';
-    statusBadge = { text: 'High Readiness', bg: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' };
+    ringColor = 'stroke-[#15803D]';
+    statusBadge = {
+      text: 'High readiness',
+      style: 'bg-emerald-50 text-[#15803D] border-emerald-200',
+    };
   } else if (percentage >= 60) {
-    ringColor = 'stroke-amber-400';
-    glowColor = 'rgba(245, 158, 11, 0.25)';
-    statusBadge = { text: 'On Track — Action Required', bg: 'bg-amber-500/10 text-amber-400 border-amber-500/20' };
+    ringColor = 'stroke-[#B45309]';
+    statusBadge = {
+      text: 'On track — gaps remain',
+      style: 'bg-amber-50 text-[#B45309] border-amber-200',
+    };
   } else {
-    ringColor = 'stroke-rose-500';
-    glowColor = 'rgba(239, 68, 68, 0.25)';
-    statusBadge = { text: 'Attention Critical', bg: 'bg-rose-500/10 text-rose-400 border-rose-500/20' };
+    ringColor = 'stroke-[#B91C1C]';
+    statusBadge = {
+      text: 'Needs attention',
+      style: 'bg-red-50 text-[#B91C1C] border-red-200',
+    };
   }
 
   return (
-    <div className="flex flex-col sm:flex-row items-center gap-6 p-6 rounded-2xl bg-gradient-to-br from-slate-800/90 via-slate-850/80 to-slate-900/90 border border-slate-700/60 shadow-xl backdrop-blur-xl relative overflow-hidden group">
-      
-      {/* Background ambient glow */}
-      <div 
-        className="absolute -top-12 -left-12 w-48 h-48 rounded-full blur-3xl opacity-30 pointer-events-none transition-all duration-700"
-        style={{ backgroundColor: glowColor }}
-      />
-
-      {/* SVG Radial Ring */}
+    <div className="flex flex-col sm:flex-row items-center gap-6 p-5 sm:p-6 rounded-lg bg-white border border-[#E4E4E7]">
+      {/* SVG Ring */}
       <div className="relative flex-shrink-0" style={{ width: size, height: size }}>
         <svg className="w-full h-full transform -rotate-90" viewBox={`0 0 ${size} ${size}`}>
-          {/* Background track circle */}
           <circle
             cx={size / 2}
             cy={size / 2}
             r={radius}
-            className="stroke-slate-800"
+            className="stroke-[#E4E4E7]"
             strokeWidth={strokeWidth}
             fill="transparent"
           />
-          {/* Progress colored circle */}
           <circle
             cx={size / 2}
             cy={size / 2}
             r={radius}
-            className={`${ringColor} transition-all duration-1000 ease-out`}
+            className={`${ringColor} transition-all duration-700 ease-out`}
             strokeWidth={strokeWidth}
             strokeDasharray={circumference}
             strokeDashoffset={strokeDashoffset}
@@ -69,34 +64,31 @@ export default function SuccessScoreRing({ score = 74, max = 100, size = 160, st
           />
         </svg>
 
-        {/* Center Text */}
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center select-none">
           <div className="flex items-baseline">
-            <span className="text-4xl font-extrabold tracking-tight text-white font-mono">{normalizedScore}</span>
-            <span className="text-slate-400 text-sm font-semibold ml-0.5">/{max}</span>
+            <span className="font-serif text-3xl text-[#18181B] tabular-nums">
+              {normalizedScore}
+            </span>
+            <span className="text-xs text-[#52525B] ml-0.5">/{max}</span>
           </div>
-          <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-widest mt-0.5">Score</span>
         </div>
       </div>
 
-      {/* Content description */}
-      <div className="flex-1 text-center sm:text-left space-y-2">
-        <div className="inline-flex items-center gap-2">
-          <span className="text-xs uppercase font-bold tracking-widest text-indigo-400">Blueprint Primary Metric</span>
-          <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full border ${statusBadge.bg}`}>
+      {/* Summary */}
+      <div className="flex-1 text-center sm:text-left">
+        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
+          <h2 className="font-serif text-xl sm:text-2xl text-[#18181B] tracking-tight">
+            Career Readiness Score
+          </h2>
+          <span className={`text-xs font-medium px-2.5 py-0.5 rounded-full border ${statusBadge.style}`}>
             {statusBadge.text}
           </span>
         </div>
 
-        <h2 className="text-2xl font-bold tracking-tight text-white">
-          STUDENT SUCCESS SCORE: <span className="text-indigo-400">{score}/{max}</span>
-        </h2>
-
-        <p className="text-sm text-slate-300 leading-relaxed max-w-xl">
-          Aggregated multi-dimensional readiness index evaluated across your historical academic progression, internal assessments, technical skill evidence, and attendance compliance.
+        <p className="mt-1.5 text-sm text-[#52525B] leading-relaxed max-w-2xl">
+          Combined readiness index calculated from semester CGPA progression, class attendance, diagnostic assessment scores, and verified project evidence.
         </p>
       </div>
-
     </div>
   );
 }

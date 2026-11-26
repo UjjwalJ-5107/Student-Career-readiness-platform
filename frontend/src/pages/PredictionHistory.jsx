@@ -2,21 +2,11 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { predictionAPI, BLUEPRINT_MOCK_DATA } from '../api/api';
-import { 
-  History, 
-  RefreshCw, 
-  TrendingUp, 
-  Cpu, 
-  ShieldCheck, 
-  Clock, 
-  Calendar,
-  CheckCircle,
-  FileSpreadsheet
-} from 'lucide-react';
+import { RefreshCw, CheckCircle } from 'lucide-react';
 
 export default function PredictionHistory() {
   const { studentId, isDemoMode } = useAuth();
-  const { success, error } = useToast();
+  const { success } = useToast();
 
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -51,100 +41,101 @@ export default function PredictionHistory() {
 
   const handleRefresh = async () => {
     await loadHistory();
-    success('Prediction history refreshed.');
+    success('Forecast history refreshed.');
   };
 
-  const academicCount = history.filter((p) => (p.predictionType || '').includes('ACADEMIC') || (p.predictionType || '').includes('CGPA')).length;
-  const placementCount = history.filter((p) => (p.predictionType || '').includes('PLACEMENT')).length;
+  const academicCount = history.filter(
+    (p) =>
+      (p.predictionType || '').includes('ACADEMIC') ||
+      (p.predictionType || '').includes('CGPA')
+  ).length;
+  const placementCount = history.filter((p) =>
+    (p.predictionType || '').includes('PLACEMENT')
+  ).length;
 
   return (
-    <div className="min-h-screen bg-slate-900 py-8 px-4 sm:px-6 lg:px-8 text-slate-100">
-      <div className="max-w-7xl mx-auto space-y-8">
-        
+    <div className="min-h-screen bg-[#F8F9FA] py-7 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto space-y-6">
         {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 p-6 rounded-3xl bg-slate-800/70 border border-slate-700/60 shadow-xl backdrop-blur-md">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-[#E4E4E7]">
           <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="text-xs uppercase font-extrabold tracking-widest text-indigo-400">
-                Model Audit Trail & Longitudinal Tracking
-              </span>
-              <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
-              <span className="text-xs text-slate-400">Immutable Evaluation History</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight flex items-center gap-3">
-              Prediction History & Audit Trail
+            <h1 className="font-serif text-2xl sm:text-3xl text-[#18181B] tracking-tight">
+              Forecast History
             </h1>
-            <p className="text-sm text-slate-400 mt-1">
-              Complete historical record of automated machine learning runs, model versions used, and predicted outcomes.
+            <p className="text-sm text-[#52525B] mt-1 max-w-2xl">
+              Chronological log of academic CGPA and career readiness evaluations.
             </p>
           </div>
 
           <button
             onClick={handleRefresh}
             disabled={loading}
-            className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-slate-800 hover:bg-slate-750 text-indigo-300 border border-slate-700 font-bold text-xs shadow-md transition-colors"
+            className="btn-secondary self-start md:self-auto"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            <span>Refresh History</span>
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} strokeWidth={1.75} />
+            <span>Refresh</span>
           </button>
         </div>
 
-        {/* Overview Metric Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-          <div className="p-6 rounded-3xl bg-slate-800/80 border border-slate-700/60 shadow-lg">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-2">Total ML Predictions Logged</span>
-            <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-black text-white">{history.length}</span>
-              <span className="text-xs text-slate-400">Recorded Runs</span>
+        {/* Summary KPI Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="p-5 rounded-lg bg-white border border-[#E4E4E7]">
+            <p className="text-xs font-medium text-[#52525B]">Total Evaluations Logged</p>
+            <div className="mt-1.5 flex items-baseline gap-2">
+              <span className="font-serif text-3xl text-[#18181B] tabular-nums">
+                {history.length}
+              </span>
+              <span className="text-xs text-[#52525B]">runs</span>
             </div>
           </div>
 
-          <div className="p-6 rounded-3xl bg-slate-800/80 border border-slate-700/60 shadow-lg">
-            <span className="text-xs font-bold uppercase tracking-wider text-indigo-400 block mb-2">Academic Regressor Runs</span>
-            <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-black text-indigo-300">{academicCount}</span>
-              <span className="text-xs text-slate-400">academic-rf-v1.0</span>
+          <div className="p-5 rounded-lg bg-white border border-[#E4E4E7]">
+            <p className="text-xs font-medium text-[#52525B]">Academic CGPA Forecasts</p>
+            <div className="mt-1.5 flex items-baseline gap-2">
+              <span className="font-serif text-3xl text-[#1E3A8A] tabular-nums">
+                {academicCount}
+              </span>
+              <span className="text-xs font-mono text-[#52525B]">academic-rf-v1.0</span>
             </div>
           </div>
 
-          <div className="p-6 rounded-3xl bg-slate-800/80 border border-slate-700/60 shadow-lg">
-            <span className="text-xs font-bold uppercase tracking-wider text-emerald-400 block mb-2">Placement Classifier Runs</span>
-            <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-black text-emerald-300">{placementCount}</span>
-              <span className="text-xs text-slate-400">placement-rf-v1.0</span>
+          <div className="p-5 rounded-lg bg-white border border-[#E4E4E7]">
+            <p className="text-xs font-medium text-[#52525B]">Placement Readiness Runs</p>
+            <div className="mt-1.5 flex items-baseline gap-2">
+              <span className="font-serif text-3xl text-[#15803D] tabular-nums">
+                {placementCount}
+              </span>
+              <span className="text-xs font-mono text-[#52525B]">placement-rf-v1.0</span>
             </div>
           </div>
         </div>
 
-        {/* Prediction History Table */}
-        <div className="rounded-3xl bg-slate-800/80 border border-slate-700/60 p-6 shadow-xl space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold text-white flex items-center gap-2">
-              <FileSpreadsheet className="w-5 h-5 text-indigo-400" />
-              Historical Evaluation Records
-            </h2>
-            <span className="text-xs text-slate-400 font-mono">
-              Displaying {history.length} runs
+        {/* Forecast History Table */}
+        <div className="rounded-lg bg-white border border-[#E4E4E7] overflow-hidden">
+          <div className="px-5 py-4 border-b border-[#E4E4E7] flex items-center justify-between">
+            <h2 className="font-serif text-lg text-[#18181B]">Evaluation Records</h2>
+            <span className="text-xs font-medium px-2.5 py-1 rounded bg-[#F8F9FA] text-[#52525B] border border-[#E4E4E7]">
+              {history.length} records
             </span>
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr className="border-b border-slate-700/80 text-xs font-bold uppercase tracking-wider text-slate-400">
-                  <th className="py-3.5 px-4">Log ID</th>
-                  <th className="py-3.5 px-4">Model Pipeline</th>
-                  <th className="py-3.5 px-4">Predicted Outcome</th>
-                  <th className="py-3.5 px-4">Algorithm Version</th>
-                  <th className="py-3.5 px-4">Timestamp</th>
-                  <th className="py-3.5 px-4">Audit Status</th>
+                <tr className="bg-[#F8F9FA] border-b border-[#E4E4E7] text-[11px] font-semibold uppercase tracking-wider text-[#52525B]">
+                  <th className="py-2.5 px-5">Run ID</th>
+                  <th className="py-2.5 px-5">Evaluation Type</th>
+                  <th className="py-2.5 px-5">Outcome</th>
+                  <th className="py-2.5 px-5">Model Version</th>
+                  <th className="py-2.5 px-5">Timestamp</th>
+                  <th className="py-2.5 px-5">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-700/40 text-sm">
+              <tbody className="divide-y divide-[#E4E4E7]">
                 {history.length === 0 ? (
                   <tr>
-                    <td colSpan="6" className="py-8 text-center text-slate-500">
-                      No prediction logs found. Run an evaluation from the AI Prediction Lab to create your first log entry.
+                    <td colSpan="6" className="py-8 text-center text-[#52525B] text-sm">
+                      No forecast logs found. Run an evaluation from Forecasts & Drivers to create a record.
                     </td>
                   </tr>
                 ) : (
@@ -152,38 +143,35 @@ export default function PredictionHistory() {
                     const isPlacement = (item.predictionType || '').includes('PLACEMENT');
                     const val = Number(item.predictionValue || item.value || 0);
                     const formattedValue = isPlacement
-                      ? `${val > 1 ? Math.round(val) : Math.round(val * 100)}% Placement Probability`
+                      ? `${val > 1 ? Math.round(val) : Math.round(val * 100)}% Readiness`
                       : `${val.toFixed(2)} CGPA`;
 
                     return (
-                      <tr key={item.id || idx} className="hover:bg-slate-750/50 transition-colors">
-                        <td className="py-3.5 px-4 font-mono text-xs text-slate-400">
+                      <tr key={item.id || idx} className="hover:bg-[#F8F9FA]">
+                        <td className="py-3 px-5 font-mono text-xs text-[#52525B]">
                           #{item.id || idx + 1}
                         </td>
-                        <td className="py-3.5 px-4 font-semibold text-white flex items-center gap-2">
-                          {isPlacement ? (
-                            <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                          ) : (
-                            <Cpu className="w-4 h-4 text-indigo-400" />
-                          )}
-                          <span>{item.predictionType || (isPlacement ? 'PLACEMENT_READINESS' : 'ACADEMIC_CGPA')}</span>
+                        <td className="py-3 px-5 font-medium text-[#18181B]">
+                          {item.predictionType ||
+                            (isPlacement ? 'PLACEMENT_READINESS' : 'ACADEMIC_CGPA')}
                         </td>
-                        <td className="py-3.5 px-4 font-mono font-bold text-white">
-                          <span className={isPlacement ? 'text-emerald-300' : 'text-indigo-300'}>
+                        <td className="py-3 px-5 font-mono font-semibold tabular-nums">
+                          <span className={isPlacement ? 'text-[#15803D]' : 'text-[#1E3A8A]'}>
                             {formattedValue}
                           </span>
                         </td>
-                        <td className="py-3.5 px-4">
-                          <span className="px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold bg-slate-900 border border-slate-700 text-slate-300">
+                        <td className="py-3 px-5">
+                          <span className="px-2 py-0.5 rounded text-xs font-mono bg-[#F8F9FA] border border-[#E4E4E7] text-[#52525B]">
                             {item.modelVersion || 'rf-v1.0'}
                           </span>
                         </td>
-                        <td className="py-3.5 px-4 text-xs font-mono text-slate-400">
+                        <td className="py-3 px-5 text-xs font-mono text-[#52525B]">
                           {item.createdAt ? new Date(item.createdAt).toLocaleString() : 'Recent'}
                         </td>
-                        <td className="py-3.5 px-4">
-                          <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 inline-flex items-center gap-1">
-                            <CheckCircle className="w-3 h-3" /> Audited
+                        <td className="py-3 px-5">
+                          <span className="px-2 py-0.5 rounded text-xs font-medium bg-emerald-50 text-[#15803D] border border-emerald-200 inline-flex items-center gap-1">
+                            <CheckCircle className="w-3 h-3" strokeWidth={1.75} />
+                            <span>Logged</span>
                           </span>
                         </td>
                       </tr>
@@ -194,7 +182,6 @@ export default function PredictionHistory() {
             </table>
           </div>
         </div>
-
       </div>
     </div>
   );
