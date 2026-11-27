@@ -1,0 +1,191 @@
+================================================================================
+   MACHINE LEARNING SERVICE GUIDE — PLACEMENT & COHORT EDITION (SECTIONS 2 & 3)
+   Project: AI-Powered Student Success & Career Readiness Platform
+   Folder: ml-service-placement-cohort/ (rename to ml-service/ to activate)
+================================================================================
+   Stack: Python 3.14 + FastAPI + scikit-learn + pandas + numpy + joblib
+   Scope: Section 2 (Placement Classification) + Section 3 (Cohort Clustering)
+   Tests: 11 Automated Pytest Tests Passing | 6/6 Notebook Code Cells Validated
+================================================================================
+
+This guide documents the standalone **Placement & Cohort Edition** of the ML
+microservice (`ml-service-placement-cohort/`). It intentionally contains ONLY
+Section 2 (Classification) and Section 3 (Clustering), while remaining 100%
+compatible with Docker, Uvicorn, and the Spring Boot backend as a drop-in
+replacement when renamed to `ml-service/`.
+
+================================================================================
+PART 1 — ARCHITECTURE & DROP-IN COMPATIBILITY
+================================================================================
+
+How this modular split works with the rest of the platform:
+  - Self-Contained Design: Zero relative imports or paths outside
+    `ml-service-placement-cohort/` (`PROJECT_ROOT = Path(__file__).resolve().parent.parent`).
+  - Drop-In Activation: Move or rename any existing `ml-service/` folder, then
+    rename `ml-service-placement-cohort/` to `ml-service/`. Both `docker-compose.yml`
+    (`context: ./ml-service`) and `uvicorn app:app --port 8000` work unchanged.
+  - Spring Boot Academic Fallback Integration:
+    Because Section 1 (Academic Regression) is excluded from this edition,
+    `POST /predict/academic` in `app.py` explicitly returns HTTP `501 Not
+    Implemented`. When Spring Boot's `FastApiMLClient.predictAcademicPerformance()`
+    receives a non-2xx response, its catch block automatically triggers
+    `generateAcademicFallback()` (`0.70 * previousCgpa + 0.030 * internalAvg`),
+    keeping the full-stack UI 100% operational with zero 500 errors.
+
+================================================================================
+PART 2 — DATA PREPROCESSING (SECTIONS 2 & 3 SCOPE)
+================================================================================
+
+`generate_synthetic_student_data()` in `ml-service-placement-cohort/src/preprocessing.py`
+generates 1,000 students with 8 columns: the 7 input features (`FEATURE_COLUMNS`:
+`previous_cgpa`, `attendance_pct`, `internal_avg`, `dsa_score`, `dbms_score`,
+`projects_count`, `internship_months`) and the binary target `placement_cleared`
+(no `next_cgpa` regression target is generated or required).
+
+Leakage-Free Pipeline:
+  - `split_data_leakage_free()` splits `X` and `y_placement` 80/20 (800 train /
+    200 test) BEFORE any preprocessing fits.
+  - `build_linear_preprocessor()` chains `SimpleImputer(strategy="median")` and
+    `StandardScaler()` inside each model's `Pipeline`.
+
+================================================================================
+PART 3 — SECTION 2: PLACEMENT CLASSIFICATION (SVM VS. RANDOM FOREST)
+================================================================================
+
+MODELS BENCHMARKED:
+  1. Model 2A — Support Vector Machine (`SVC` with RBF Kernel):
+     `Pipeline([("preprocessor", build_linear_preprocessor()), ("classifier",
+     CalibratedClassifierCV(SVC(kernel="rbf", C=1.0, class_weight="balanced",
+     random_state=42), ensemble=False))])`
+  2. Model 2B — Random Forest Classifier:
+     `Pipeline([("preprocessor", build_linear_preprocessor()), ("classifier",
+     RandomForestClassifier(n_estimators=150, max_depth=8, min_samples_split=4,
+     min_samples_leaf=2, class_weight="balanced", random_state=42, n_jobs=-1))])`
+
+OBSERVED BENCHMARK RESULTS (`ml-service-placement-cohort/models/model_benchmarks.json`):
+  ----------------------------------------------------------------------------
+  Metric Description            | SVM (RBF)    | Random Forest    | Winner
+  ----------------------------------------------------------------------------
+  Sensitivity (Recall Placed)   | 0.8288       | 0.7466           | SVM (RBF)
+  Specificity (Catch At-Risk)   | 0.5370       | 0.6296           | Random Forest
+  Precision (Placement Quality) | 0.8288       | 0.8450           | Random Forest
+  F1-Score (Balanced Quality)   | 0.8288       | 0.7927           | SVM (RBF)
+  ROC-AUC (Discrimination)      | 0.7444       | 0.7499           | Random Forest
+  Accuracy                      | 0.7500       | 0.7150           | SVM (RBF)
+  ----------------------------------------------------------------------------
+
+RANDOM FOREST GINI FEATURE IMPORTANCES (Observed):
+  1. `internal_avg`      : 21.18%
+  2. `previous_cgpa`     : 18.06%
+  3. `dsa_score`         : 14.98%
+  4. `internship_months` : 13.04%
+  5. `dbms_score`        : 12.86%
+  6. `attendance_pct`    : 12.50%
+  7. `projects_count`    :  7.37%
+
+Selection Decision: Random Forest (`placement-rf-v1.0`) was selected for
+export to `models/placement_model_v1.joblib` due to higher ROC-AUC (0.7499 vs.
+0.7444), higher Specificity (62.96% vs. 53.70% for catching at-risk students),
+and built-in `feature_importances_` explainability.
+
+================================================================================
+PART 4 — SECTION 3: COHORT CLUSTERING (HIERARCHICAL VS. DBSCAN)
+================================================================================
+
+MODELS BENCHMARKED (on standardized 1,000-student feature matrix `X_scaled`):
+  1. Model 3A — Hierarchical Agglomerative Clustering (`n_clusters=4, linkage="ward"`):
+     - Silhouette Score: `0.1227` | Davies-Bouldin Index: `1.9245` | Outliers: `0`
+     - Ranked Advising Tiers:
+       * Cluster 0 (N=278, mean CGPA 8.32): `Tier 1: High-Performance Leaders`
+       * Cluster 3 (N=83,  mean CGPA 7.77): `Tier 2: Solid Academic Core`
+       * Cluster 2 (N=339, mean CGPA 7.31): `Tier 3: Practical-Heavy / Theory Deficit`
+       * Cluster 1 (N=300, mean CGPA 6.09): `Tier 4: Priority Advising Intervention`
+
+  2. Model 3B — DBSCAN (`eps=1.35, min_samples=6`):
+     - Core Clusters: `1` | Outliers Detected (Noise `-1`): `163` (`16.3%`)
+     - Silhouette Score: `None` (requires >= 2 non-noise clusters).
+
+How `predict_cohort()` combines both at inference time:
+  - Scales the incoming student feature vector with the saved `preprocessor`.
+  - Finds the closest Hierarchical centroid to assign `hierarchicalTier` and a
+    tailored `advisingActionPlan`.
+  - Checks distance to DBSCAN core centroids (`<= eps * 1.30`). If outside all
+    dense neighborhoods, flags `isAnomaly = True`, `dbscanCluster = -1`, and
+    appends `[ALERT: Statistical anomaly detected - unusual trajectory discordance.]`.
+
+================================================================================
+PART 5 — SIGNIFICANT FILES & THEIR PURPOSE
+================================================================================
+
+  1. `ml-service-placement-cohort/app.py`
+     - Purpose: FastAPI REST server (`edition="placement-cohort"`). Exposes
+       `GET /health`, `POST /predict/placement`, `POST /predict/cohort`,
+       `GET /models/benchmark`, and `POST /predict/academic` (HTTP 501 fallback
+       trigger for Spring Boot).
+
+  2. `ml-service-placement-cohort/src/preprocessing.py`
+     - Purpose: Defines the 7-feature schema and `PLACEMENT_TARGET`, generates
+       the 1,000-row dataset (`students.csv` with 8 columns), builds
+       `build_linear_preprocessor()`, and validates camelCase/snake_case API
+       payloads via `parse_student_feature_payload()`.
+
+  3. `ml-service-placement-cohort/src/evaluate.py`
+     - Purpose: Computes Section 2 classification metrics (`evaluate_classification`:
+       Accuracy, Sensitivity, Specificity, Precision, F1, ROC-AUC), Section 3
+       clustering metrics (`evaluate_clustering`: Silhouette, Davies-Bouldin,
+       Outlier count/%), and prints `format_classification_comparison()`.
+
+  4. `ml-service-placement-cohort/src/train.py`
+     - Purpose: Offline training script benchmarking SVM vs. Random Forest and
+       Hierarchical vs. DBSCAN, exporting `models/placement_model_v1.joblib`,
+       `models/clustering_model_v1.joblib`, and `models/model_benchmarks.json`.
+
+  5. `ml-service-placement-cohort/src/predict.py`
+     - Purpose: Implements `PlacementCohortPredictor` for runtime inference on
+       `/predict/placement` (readiness score 0-100, tier, `topPredictors`,
+       heuristic fallback) and `/predict/cohort` (tier + anomaly detection).
+
+  6. `ml-service-placement-cohort/notebooks/placement_cohort_experiments.ipynb`
+     - Purpose: Interactive Jupyter notebook with 6 code cells visualizing
+       Section 2 (ROC curve comparison, Gini Feature Importances) and Section 3
+       (Ward Hierarchical Dendrogram, DBSCAN cohort & `-1` outlier plot).
+
+  7. `ml-service-placement-cohort/tests/test_ml_service.py`
+     - Purpose: 11 automated pytest unit and FastAPI `TestClient` integration
+       tests verifying preprocessing, classification/clustering metrics,
+       predictor bounds, `/predict/academic` returning 501, and `/predict/cohort`.
+
+  8. `ml-service-placement-cohort/models/` & `data/students.csv`
+     - Purpose: Pre-trained `.joblib` artifacts, JSON benchmark telemetry, and
+       persisted synthetic dataset for immediate zero-wait startup.
+
+  9. `ml-service-placement-cohort/Dockerfile` & `requirements.txt`
+     - Purpose: Containerized deployment on port 8000 (`python src/train.py`
+       during image build, `/health` Docker healthcheck).
+
+================================================================================
+PART 6 — VIVA PREPARATION (SECTIONS 2 & 3 Q&A)
+================================================================================
+
+Q: Why does this folder return HTTP 501 on `/predict/academic` instead of 404?
+A: Both 404 and 501 trigger `RestClient` exceptions in Spring Boot's
+   `FastApiMLClient.java`, activating its built-in heuristic fallback. Returning
+   `501 Not Implemented` with an explicit detail message cleanly documents that
+   Section 1 is intentionally omitted from this edition rather than broken.
+
+Q: Why did SVM have higher Accuracy (75.0%) and F1 (0.8288), yet Random Forest
+   was selected?
+A: The selection criterion in `benchmark_placement_classification()` is ROC-AUC
+   (0.7499 vs. 0.7444), because AUC measures ranking quality across all
+   thresholds. Random Forest also achieved higher Specificity (62.96% vs.
+   53.70%), catching more at-risk students before campus placements begin.
+
+Q: What does `dbscanCluster = -1` mean in `/predict/cohort`?
+A: In DBSCAN, label `-1` denotes noise points that do not fall within
+   `eps=1.35` of any dense core cluster. In student advising, that flags an
+   unusual or discordant academic/skill profile for manual counselor review.
+
+================================================================================
+END OF DOCUMENT
+ML_Placement_Cohort_Sections_2_3_Guide.txt | Student Success Platform
+================================================================================

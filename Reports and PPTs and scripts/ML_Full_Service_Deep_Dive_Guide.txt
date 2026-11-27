@@ -1,0 +1,335 @@
+================================================================================
+   MACHINE LEARNING DEEP-DIVE PROJECT ANALYSIS & STUDY GUIDE
+   Project: AI-Powered Student Success & Career Readiness Platform
+   Edition: Full ML Microservice (Sections 1, 2 & 3 — Complete Suite)
+   Folder Reference: ml-service_FULL/ (rename to ml-service/ to activate)
+================================================================================
+   Stack: Python 3.14 + FastAPI + scikit-learn + pandas + numpy + joblib
+   Evaluation: Held-Out 80/20 Split | 14 Automated Pytest Tests Passing
+================================================================================
+
+This document is a comprehensive, code-grounded Machine Learning study and
+viva guide for the full ML microservice. Every metric, class name, function
+signature, pipeline step, and file purpose below is taken directly from the
+actual codebase in ml-service_FULL/.
+
+================================================================================
+PART 1 — ML PROBLEM FORMULATION & SYLLABUS MAPPING
+================================================================================
+
+Why does the Student Success Platform use three distinct ML paradigms instead
+of one single model? Because student advising involves three fundamentally
+different mathematical questions:
+
+  1. REGRESSION (Section 1 — Continuous Forecasting):
+     "Given a student's current semester habits, what will their next CGPA be?"
+     -> Target: `next_cgpa` (continuous scalar in [0.00, 10.00]).
+     -> Models Benchmarked: Linear Ridge Regression vs. Polynomial Ridge
+        Regression (Degree-2 Interactions).
+
+  2. CLASSIFICATION (Section 2 — Binary Decision & Risk Probability):
+     "Is this student ready to clear campus placements, or do they need urgent
+      remediation?"
+     -> Target: `placement_cleared` (binary {0, 1} with calibrated probability).
+     -> Models Benchmarked: Support Vector Machine (RBF Kernel with
+        CalibratedClassifierCV) vs. Random Forest Classifier (150 Trees).
+
+  3. CLUSTERING (Section 3 — Unsupervised Persona & Anomaly Discovery):
+     "What behavioral cohort does this student belong to, and is their profile
+      statistically anomalous compared to peers?"
+     -> Target: Unlabeled feature space (`X_scaled` in R^7).
+     -> Models Benchmarked: Hierarchical Agglomerative Clustering (Ward's
+        Linkage, 4 tiers) vs. DBSCAN (Density-Based Spatial Clustering with Noise).
+
+================================================================================
+PART 2 — DATA GENERATION, PREPROCESSING & LEAKAGE PREVENTION
+================================================================================
+
+TOPIC: Synthetic Dataset Design (1,000 Student Records)
+--------------------------------------------------------
+Because real university student transcripts cannot be exposed publicly,
+`generate_synthetic_student_data()` in `src/preprocessing.py` synthesizes
+1,000 realistic student records (`data/students.csv`) using a fixed seed
+(`random_seed=42`) for exact reproducibility.
+
+Input Feature Vector (7 Features — `FEATURE_COLUMNS`):
+  1. `previous_cgpa`     (float, [4.20, 9.90]): Normal(loc=7.30, scale=1.15).
+  2. `attendance_pct`    (float, [45.0, 100.0]): Correlated with CGPA + noise.
+  3. `internal_avg`      (float, [35.0, 100.0]): Driven by CGPA & attendance.
+  4. `dsa_score`         (float, [20.0, 100.0]): Data Structures diagnostic.
+  5. `dbms_score`        (float, [25.0, 100.0]): Database Systems diagnostic.
+  6. `projects_count`    (int,   [0, 8]): Poisson-distributed project output.
+  7. `internship_months` (int,   [0, 12]): Logistic propensity + discrete months.
+
+Non-Linear Target Dynamics (Why Simple Linear Models Aren't Enough):
+  - Attendance Penalty: When `attendance_pct < 75.0`, `next_cgpa` incurs a
+    non-linear shortage penalty: `-0.55 * ((75.0 - attendance_pct) / 20.0)^1.4`.
+  - Technical Synergy: When BOTH `dsa_score >= 70.0` AND `dbms_score >= 70.0`,
+    students receive a `+0.25` CGPA synergy bonus.
+  - Placement Latent Logit: `placement_cleared` is sampled from a sigmoid over
+    CGPA, DSA, DBMS, projects, internships, and attendance surplus.
+
+TOPIC: Data Cleaning, Scaling & Strict Leakage Prevention
+----------------------------------------------------------
+What is Data Leakage?
+  Data leakage happens if information from the held-out test set (like the
+  test mean or standard deviation) leaks into training. That inflates test
+  scores artificially and causes the model to fail on unseen production data.
+
+How `src/train.py` and `src/preprocessing.py` prevent leakage:
+  1. Split FIRST: `split_data_leakage_free()` runs `train_test_split(...,
+     test_size=0.20, random_state=42)` BEFORE any imputer or scaler is fit
+     (800 training records, 200 test records).
+  2. Encapsulate in `sklearn.pipeline.Pipeline`:
+     - `build_linear_preprocessor()`: `SimpleImputer(strategy="median")` ->
+       `StandardScaler()` (Z-score: z = (x - mu) / sigma).
+     - `build_polynomial_preprocessor(degree=2)`: `SimpleImputer("median")` ->
+       `StandardScaler()` -> `PolynomialFeatures(degree=2, interaction_only=True,
+       include_bias=False)`.
+  3. When `.fit(X_train, y_train)` is called, the imputer medians and scaler
+     mean/variance are computed ONLY on the 800 training students. When
+     `.predict(X_test)` runs, those frozen training statistics transform the
+     200 test students.
+
+================================================================================
+PART 3 — SECTION 1: ACADEMIC REGRESSION (RIDGE VS. POLYNOMIAL RIDGE)
+================================================================================
+
+THE PROBLEM: Multicollinearity & Non-Linear Interactions
+---------------------------------------------------------
+In student data, `previous_cgpa`, `attendance_pct`, and `internal_avg` are
+correlated. Ordinary Least Squares (OLS) has high coefficient variance when
+predictors move together. Adding degree-2 interaction terms (e.g.,
+`attendance_pct * internal_avg`) captures academic compounding, but increases
+the risk of overfitting.
+
+HOW RIDGE REGRESSION (L2 REGULARIZATION) SOLVES IT:
+  Ridge adds an L2 penalty on coefficient magnitudes:
+    Loss = ||y - Xw||^2 + alpha * ||w||^2
+  Both models use `RidgeCV(alphas=np.logspace(-3, 3, 50), cv=5)` to sweep 50
+  logarithmically spaced regularization strengths via 5-fold cross-validation.
+
+OBSERVED BENCHMARK RESULTS (200 Held-Out Test Students):
+  ----------------------------------------------------------------------------
+  Metric Description            | Linear Ridge | Polynomial Ridge | Winner
+  ----------------------------------------------------------------------------
+  MAE (Lower is Better)         | 0.1579       | 0.1508           | Poly Ridge
+  RMSE (Lower is Better)        | 0.2032       | 0.1892           | Poly Ridge
+  R2 Score (Higher is Better)   | 0.9726       | 0.9762           | Poly Ridge
+  Pearson r (Higher is Better)  | 0.9863       | 0.9883           | Poly Ridge
+  Best CV Alpha                 | 0.001        | 4.7149           | —
+  ----------------------------------------------------------------------------
+
+INTERPRETATION:
+  - Notice `best_alpha`: Linear Ridge barely needed regularization (0.001),
+    whereas Polynomial Ridge automatically selected a stronger penalty (4.7149)
+    to shrink noisy interaction cross-terms while keeping meaningful synergies.
+  - Winning Model Exported: `academic-ridge-poly-v1.0` ->
+    `models/academic_model_v1.joblib`.
+
+================================================================================
+PART 4 — SECTION 2: PLACEMENT CLASSIFICATION (SVM VS. RANDOM FOREST)
+================================================================================
+
+THE PROBLEM: Non-Linear Screening Thresholds & Asymmetric Error Costs
+----------------------------------------------------------------------
+Placement clearance is not a simple straight line: a high CGPA cannot rescue
+zero DSA/projects, and strong DSA + projects can compensate for moderate CGPA.
+Moreover, in academic advising:
+  - Sensitivity (Recall) = TP / (TP + FN): Catching truly placement-ready
+    students.
+  - Specificity (TNR)    = TN / (TN + FP): Catching at-risk students who will
+    NOT clear placement without intervention. Missing an at-risk student
+    (false positive) is costly because they skip remedial mentoring.
+
+MODELS COMPARED:
+  1. Model 2A — Support Vector Machine (`SVC` with RBF Kernel):
+     Wrapped in `CalibratedClassifierCV(SVC(kernel="rbf", C=1.0,
+     class_weight="balanced", random_state=42), ensemble=False)` to project
+     standardized features into an RBF kernel space and output calibrated
+     probabilities.
+  2. Model 2B — Random Forest Classifier (Bagging Ensemble):
+     `RandomForestClassifier(n_estimators=150, max_depth=8, min_samples_split=4,
+     min_samples_leaf=2, class_weight="balanced", random_state=42)`.
+     Trains 150 de-correlated decision trees using bootstrap sampling and
+     random feature subsets at each split.
+
+OBSERVED BENCHMARK RESULTS (200 Held-Out Test Students):
+  ----------------------------------------------------------------------------
+  Metric Description            | SVM (RBF)    | Random Forest    | Winner
+  ----------------------------------------------------------------------------
+  Sensitivity (Recall Placed)   | 0.8451       | 0.7606           | SVM (RBF)
+  Specificity (Catch At-Risk)   | 0.3793       | 0.6207           | Random Forest
+  Precision (Placement Quality) | 0.7692       | 0.8308           | Random Forest
+  F1-Score (Balanced Quality)   | 0.8054       | 0.7941           | SVM (RBF)
+  ROC-AUC (Discrimination)      | 0.7353       | 0.7436           | Random Forest
+  Accuracy                      | 0.7100       | 0.7200           | Random Forest
+  ----------------------------------------------------------------------------
+
+EXPLAINABILITY — RANDOM FOREST GINI FEATURE IMPORTANCES:
+  From `models/model_benchmarks.json`:
+    1. `previous_cgpa`     : 20.17%
+    2. `projects_count`    : 16.34%
+    3. `dsa_score`         : 15.83%
+    4. `internship_months` : 13.82%
+    5. `internal_avg`      : 13.69%
+    6. `attendance_pct`    : 10.20%
+    7. `dbms_score`        :  9.95%
+
+  Why Random Forest Won: Higher ROC-AUC (0.7436 vs. 0.7353) AND dramatically
+  higher Specificity (62.07% vs. 37.93%), plus built-in explainability via
+  `topPredictors` in the API response.
+  Winning Model Exported: `placement-rf-v1.0` -> `models/placement_model_v1.joblib`.
+
+================================================================================
+PART 5 — SECTION 3: COHORT CLUSTERING (HIERARCHICAL VS. DBSCAN)
+================================================================================
+
+WHY TWO UNSUPERVISED ALGORITHMS TOGETHER?
+  1. Hierarchical Agglomerative Clustering (`n_clusters=4, linkage="ward"`):
+     Uses Ward's minimum-variance linkage on `X_scaled` (1,000 students) to
+     partition EVERY student into 4 ranked advising progression tiers:
+       - Cluster 0 (N=278, mean CGPA 8.32): Tier 1: High-Performance Leaders
+       - Cluster 3 (N=83,  mean CGPA 7.77): Tier 2: Solid Academic Core
+       - Cluster 2 (N=339, mean CGPA 7.31): Tier 3: Practical-Heavy / Theory Deficit
+       - Cluster 1 (N=300, mean CGPA 6.09): Tier 4: Priority Advising Intervention
+     Metrics: Silhouette Score = `0.1227`, Davies-Bouldin Index = `1.9245`.
+
+  2. DBSCAN (`eps=1.35, min_samples=6`):
+     Finds dense behavioral regions without assuming spherical clusters, and
+     explicitly isolates irregular/discordant students as Noise (`label = -1`).
+     Observed Result: 1 dense core cluster, `163` outlier students (`16.3%`).
+     Note: Silhouette is `None` because Silhouette requires >= 2 non-noise
+     clusters.
+
+  Deployment Design (`predict_cohort()`):
+     Since both algorithms are transductive (they don't have a built-in
+     `.predict()` for new unseen points), `train.py` computes and serializes
+     cluster centroids into `models/clustering_model_v1.joblib`. At inference
+     time, `predict_cohort()` assigns the nearest Hierarchical tier centroid
+     AND checks Euclidean distance against DBSCAN core centroids (`<= eps * 1.30`)
+     to raise `[ALERT: Statistical anomaly detected]` when a student's profile
+     is discordant.
+
+================================================================================
+PART 6 — SIGNIFICANT FILES & THEIR PURPOSE
+================================================================================
+
+Every file in `ml-service_FULL/` has a single, clear responsibility:
+
+  1. `app.py`
+     - Purpose: FastAPI REST server, ASGI entry point, CORS configuration, and
+       Pydantic request/response validation (`StudentFeatureRequest`,
+       `AcademicPredictionResponse`, `PlacementPredictionResponse`,
+       `CohortPredictionResponse`, `HealthResponse`).
+     - Key Mechanism: Uses FastAPI `lifespan` plus lazy `get_predictor()` to
+       guarantee models are loaded even in unit tests without lifespan hooks.
+     - Endpoints: `GET /`, `GET /health`, `POST /predict/academic`,
+       `POST /predict/placement`, `POST /predict/cohort`, `GET /models/benchmark`.
+
+  2. `src/preprocessing.py`
+     - Purpose: Canonical schema (`FEATURE_COLUMNS`, `ACADEMIC_TARGET`,
+       `PLACEMENT_TARGET`), synthetic cohort generator, sklearn preprocessing
+       pipelines, and API payload normalizer (`parse_student_feature_payload()`).
+     - Key Mechanism: Maps Spring Boot camelCase DTO keys (`previousCgpa`) and
+       Python snake_case keys (`previous_cgpa`) into an ordered single-row
+       DataFrame.
+
+  3. `src/evaluate.py`
+     - Purpose: Centralized evaluation metric calculation and formatted ASCII
+       comparison table generation.
+     - Functions: `evaluate_regression()` (MAE, RMSE, R2, Pearson r),
+       `evaluate_classification()` (Accuracy, Sensitivity, Specificity,
+       Precision, F1, ROC-AUC), `evaluate_clustering()` (Silhouette,
+       Davies-Bouldin, Outlier %), plus `format_regression_comparison()` and
+       `format_classification_comparison()`.
+
+  4. `src/train.py`
+     - Purpose: End-to-end offline training and benchmarking orchestrator.
+     - Workflow: Loads or generates `data/students.csv` -> runs leakage-free
+       80/20 split -> benchmarks Section 1, Section 2, and Section 3 -> exports
+       winning `.joblib` pipelines and `models/model_benchmarks.json`.
+
+  5. `src/predict.py`
+     - Purpose: Runtime inference engine (`StudentSuccessPredictor` class).
+     - Responsibilities: Loads serialized `.joblib` pipelines and benchmark
+       metadata; enforces output bounds (`[0.0, 10.0]` for CGPA, `[0.0, 100.0]`
+       for placement readiness); generates human-readable `confidenceNote`,
+       `topPredictors`, and `advisingActionPlan`; provides heuristic fallback if
+       artifacts are missing.
+
+  6. `notebooks/student_success_ml_experiments.ipynb`
+     - Purpose: Interactive, human-readable exploratory ML lab notebook.
+     - Contents: Correlation heatmap, Actual vs. Predicted scatter plots for
+       Ridge vs. Polynomial Ridge, ROC curves and Gini Feature Importance bar
+       chart for SVM vs. Random Forest, Hierarchical Dendrogram (Ward linkage),
+       and DBSCAN outlier scatter plot.
+
+  7. `tests/test_ml_service.py`
+     - Purpose: Automated pytest suite (14 tests) covering camelCase/snake_case
+       parsing, missing-feature errors, metric formulas, predictor bounds,
+       all 5 REST endpoints, and HTTP 422 validation errors.
+
+  8. `models/` (`academic_model_v1.joblib`, `placement_model_v1.joblib`,
+     `clustering_model_v1.joblib`, `model_benchmarks.json`)
+     - Purpose: Pre-trained, versioned binary artifacts and JSON telemetry so
+       `app.py` starts immediately in production without retraining at boot.
+
+  9. `data/students.csv`
+     - Purpose: Persisted 1,000-row synthetic dataset ensuring training and
+       notebook experiments operate on identical records.
+
+  10. `Dockerfile` & `requirements.txt`
+      - Purpose: Reproducible container build (`python:3.11-slim`, port 8000,
+        `/health` Docker healthcheck, runs `python src/train.py` at build time).
+
+================================================================================
+PART 7 — INTEGRATION WITH SPRING BOOT BACKEND & FAULT TOLERANCE
+================================================================================
+
+  - Contract Compatibility:
+    `FastApiMLClient.java` sends `PredictionRequestDto` (`previousCgpa`,
+    `attendancePct`, `internalAvg`, `dsaScore`, `dbmsScore`, `projectsCount`,
+    `internshipMonths`) and expects `PredictionResponseDto` (`prediction`,
+    `modelVersion`, `confidenceNote`). Extra JSON fields (`modelType`,
+    `placementProbability`, `readinessCategory`, `topPredictors`) are safely
+    ignored by Jackson or available to enhanced clients.
+  - Resilience:
+    If Python FastAPI is offline, `FastApiMLClient` catches the exception and
+    runs its Java heuristic fallback (`0.70 * previousCgpa + 0.030 * internalAvg`)
+    so students never experience HTTP 500 errors.
+
+================================================================================
+PART 8 — VIVA PREPARATION (ML Q&A)
+================================================================================
+
+Q: Why did Polynomial Ridge beat Linear Ridge on `next_cgpa`?
+A: The student target has non-linear attendance threshold penalties (<75%) and
+   a DSA+DBMS synergy bonus. PolynomialFeatures(degree=2, interaction_only=True)
+   lets the linear solver model feature cross-products, while RidgeCV (optimal
+   alpha = 4.7149) shrinks noisy cross-terms, reducing RMSE from 0.2032 to
+   0.1892 and raising R2 from 0.9726 to 0.9762.
+
+Q: Why did you choose Random Forest over SVM even though SVM had higher F1?
+A: In educational risk alerting, Specificity (catching students who will NOT
+   clear placement) is vital so at-risk students receive early mentoring. Random
+   Forest achieved 62.07% Specificity vs. SVM's 37.93%, higher Precision
+   (83.08% vs. 76.92%), higher ROC-AUC (0.7436 vs. 0.7353), and provides Gini
+   feature importances for advisor explainability.
+
+Q: Why use both Hierarchical Clustering and DBSCAN?
+A: Hierarchical Agglomerative Clustering guarantees every student gets an
+   actionable progression tier (Tier 1 to Tier 4), whereas DBSCAN excels at
+   identifying statistical anomalies/noise (-1) that shouldn't be forced into
+   normal averages without an advisor alert.
+
+Q: How do you prevent data leakage in your ML pipeline?
+A: `split_data_leakage_free()` splits 80/20 before any transformer fits, and
+   `SimpleImputer`, `StandardScaler`, and `PolynomialFeatures` live inside
+   scikit-learn `Pipeline` objects so `.fit()` only ever sees the 800 training
+   rows.
+
+================================================================================
+END OF DOCUMENT
+ML_Full_Service_Deep_Dive_Guide.txt | Student Success Platform
+================================================================================

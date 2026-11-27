@@ -1,0 +1,201 @@
+================================================================================
+   MACHINE LEARNING SERVICE GUIDE — ACADEMIC & PLACEMENT EDITION (SECTIONS 1 & 2)
+   Project: AI-Powered Student Success & Career Readiness Platform
+   Folder: ml-service-academic-placement/ (rename to ml-service/ to activate)
+================================================================================
+   Stack: Python 3.14 + FastAPI + scikit-learn + pandas + numpy + joblib
+   Scope: Section 1 (Academic Regression) + Section 2 (Placement Classification)
+   Tests: 10 Automated Pytest Tests Passing | 6/6 Notebook Code Cells Validated
+================================================================================
+
+This guide documents the standalone **Academic & Placement Edition** of the ML
+microservice (`ml-service-academic-placement/`). It implements Section 1
+(Regression) and Section 2 (Classification), while omitting Section 3
+(Unsupervised Clustering). Renaming this folder to `ml-service/` makes it a
+direct drop-in replacement for Docker, Uvicorn, and the Spring Boot backend.
+
+================================================================================
+PART 1 — ARCHITECTURE & SPRING BOOT COMPATIBILITY
+================================================================================
+
+Why Sections 1 & 2 Together?
+  Spring Boot's `MLClient` interface (`FastApiMLClient.java`) defines exactly
+  two remote prediction calls:
+    1. `predictAcademicPerformance(request)` -> `POST /predict/academic`
+    2. `predictPlacementReadiness(request)`  -> `POST /predict/placement`
+  Therefore, `ml-service-academic-placement/` covers 100% of the Spring Boot
+  backend's live ML prediction endpoints with zero extra clustering overhead.
+
+Drop-In Activation:
+  - Self-contained paths (`PROJECT_ROOT = Path(__file__).resolve().parent.parent`).
+  - Move or rename any existing `ml-service/` folder, rename
+    `ml-service-academic-placement/` to `ml-service/`, and run
+    `uvicorn app:app --port 8000` or `docker compose up --build`.
+
+================================================================================
+PART 2 — DATA PREPROCESSING & LEAKAGE PREVENTION
+================================================================================
+
+`generate_synthetic_student_data()` in `ml-service-academic-placement/src/preprocessing.py`
+generates 1,000 student records (`data/students.csv`, 9 columns: 7 features +
+`next_cgpa` + `placement_cleared`).
+
+Two Leakage-Safe Preprocessors:
+  1. `build_linear_preprocessor()`: `SimpleImputer(strategy="median")` ->
+     `StandardScaler()` (used by Linear Ridge, SVM, and Random Forest).
+  2. `build_polynomial_preprocessor(degree=2)`: `SimpleImputer("median")` ->
+     `StandardScaler()` -> `PolynomialFeatures(degree=2, interaction_only=True,
+     include_bias=False)` (used by Polynomial Ridge).
+
+Strict Split First:
+  `split_data_leakage_free()` splits `X`, `y_academic`, and `y_placement` into
+  800 training rows and 200 test rows (`test_size=0.20, random_state=42`)
+  BEFORE any `.fit()` call.
+
+================================================================================
+PART 3 — SECTION 1: ACADEMIC REGRESSION (LINEAR RIDGE VS. POLYNOMIAL RIDGE)
+================================================================================
+
+MODELS BENCHMARKED:
+  1. Model 1A — Linear Ridge Regression:
+     `Pipeline([("preprocessor", build_linear_preprocessor()),
+     ("regressor", RidgeCV(alphas=np.logspace(-3, 3, 50), cv=5))])`
+  2. Model 1B — Polynomial Ridge Regression (Degree-2 Interactions):
+     `Pipeline([("preprocessor", build_polynomial_preprocessor(degree=2)),
+     ("regressor", RidgeCV(alphas=np.logspace(-3, 3, 50), cv=5))])`
+
+OBSERVED BENCHMARK RESULTS (`ml-service-academic-placement/models/model_benchmarks.json`):
+  ----------------------------------------------------------------------------
+  Metric Description            | Linear Ridge | Polynomial Ridge | Winner
+  ----------------------------------------------------------------------------
+  MAE (Lower is Better)         | 0.1579       | 0.1508           | Poly Ridge
+  RMSE (Lower is Better)        | 0.2032       | 0.1892           | Poly Ridge
+  R2 Score (Higher is Better)   | 0.9726       | 0.9762           | Poly Ridge
+  Pearson r (Higher is Better)  | 0.9863       | 0.9883           | Poly Ridge
+  Best CV Alpha                 | 0.001        | 4.7149           | —
+  ----------------------------------------------------------------------------
+
+Key Insight:
+  `PolynomialFeatures(degree=2, interaction_only=True)` creates 21 pairwise
+  interaction terms (7 choose 2) alongside the 7 original standardized features
+  (28 features total). `RidgeCV` automatically raises `alpha` from `0.001` to
+  `4.7149` to regularize those extra interaction terms, beating Linear Ridge on
+  every regression metric and exporting `academic-ridge-poly-v1.0` to
+  `models/academic_model_v1.joblib`.
+
+================================================================================
+PART 4 — SECTION 2: PLACEMENT CLASSIFICATION (SVM VS. RANDOM FOREST)
+================================================================================
+
+MODELS BENCHMARKED:
+  1. Model 2A — Support Vector Machine (`SVC` with RBF Kernel):
+     `CalibratedClassifierCV(SVC(kernel="rbf", C=1.0, class_weight="balanced",
+     random_state=42), ensemble=False)` inside a preprocessing `Pipeline`.
+  2. Model 2B — Random Forest Classifier:
+     `RandomForestClassifier(n_estimators=150, max_depth=8, min_samples_split=4,
+     min_samples_leaf=2, class_weight="balanced", random_state=42, n_jobs=-1)`.
+
+OBSERVED BENCHMARK RESULTS (`ml-service-academic-placement/models/model_benchmarks.json`):
+  ----------------------------------------------------------------------------
+  Metric Description            | SVM (RBF)    | Random Forest    | Winner
+  ----------------------------------------------------------------------------
+  Sensitivity (Recall Placed)   | 0.8451       | 0.7606           | SVM (RBF)
+  Specificity (Catch At-Risk)   | 0.3793       | 0.6207           | Random Forest
+  Precision (Placement Quality) | 0.7692       | 0.8308           | Random Forest
+  F1-Score (Balanced Quality)   | 0.8054       | 0.7941           | SVM (RBF)
+  ROC-AUC (Discrimination)      | 0.7353       | 0.7436           | Random Forest
+  Accuracy                      | 0.7100       | 0.7200           | Random Forest
+  ----------------------------------------------------------------------------
+
+RANDOM FOREST GINI FEATURE IMPORTANCES (Observed):
+  1. `previous_cgpa`     : 20.17%
+  2. `projects_count`    : 16.34%
+  3. `dsa_score`         : 15.83%
+  4. `internship_months` : 13.82%
+  5. `internal_avg`      : 13.69%
+  6. `attendance_pct`    : 10.20%
+  7. `dbms_score`        :  9.95%
+
+Winning Model Exported: `placement-rf-v1.0` -> `models/placement_model_v1.joblib`.
+
+================================================================================
+PART 5 — SIGNIFICANT FILES & THEIR PURPOSE
+================================================================================
+
+  1. `ml-service-academic-placement/app.py`
+     - Purpose: FastAPI REST microservice (`edition="academic-placement"`).
+       Exposes `GET /`, `GET /health`, `POST /predict/academic`,
+       `POST /predict/placement`, and `GET /models/benchmark`.
+     - Validation: Pydantic `StudentFeatureRequest` enforces range constraints
+       (e.g., `previousCgpa` in `[0.0, 10.0]`, `attendancePct` in `[0.0, 100.0]`)
+       and accepts both camelCase and snake_case keys.
+
+  2. `ml-service-academic-placement/src/preprocessing.py`
+     - Purpose: Canonical schema (`FEATURE_COLUMNS`, `ACADEMIC_TARGET`,
+       `PLACEMENT_TARGET`), 1,000-student synthetic generator, both
+       `build_linear_preprocessor()` and `build_polynomial_preprocessor()`, and
+       `parse_student_feature_payload()`.
+
+  3. `ml-service-academic-placement/src/evaluate.py`
+     - Purpose: Computes Section 1 regression metrics (`evaluate_regression`:
+       MAE, RMSE, R2, Pearson r) and Section 2 classification metrics
+       (`evaluate_classification`: Accuracy, Sensitivity, Specificity,
+       Precision, F1, ROC-AUC), plus ASCII comparison tables.
+
+  4. `ml-service-academic-placement/src/train.py`
+     - Purpose: Offline training script comparing Linear Ridge vs. Polynomial
+       Ridge and SVM vs. Random Forest, exporting `models/academic_model_v1.joblib`,
+       `models/placement_model_v1.joblib`, and `models/model_benchmarks.json`.
+
+  5. `ml-service-academic-placement/src/predict.py`
+     - Purpose: Implements `AcademicPlacementPredictor` for runtime inference,
+       clamping CGPA to `[0.0, 10.0]` and readiness to `[0.0, 100.0]`, building
+       advisor-readable `confidenceNote` messages, extracting `topPredictors`,
+       and providing baseline heuristics if `.joblib` artifacts are absent.
+
+  6. `ml-service-academic-placement/notebooks/academic_placement_experiments.ipynb`
+     - Purpose: Interactive Jupyter notebook with 6 code cells visualizing
+       Section 1 (side-by-side Actual vs. Predicted scatter plots) and Section 2
+       (ROC curves comparing SVM vs. Random Forest, Gini Feature Importances).
+
+  7. `ml-service-academic-placement/tests/test_ml_service.py`
+     - Purpose: 10 automated pytest unit and FastAPI `TestClient` integration
+       tests covering preprocessing, regression/classification metrics,
+       predictor bounds, `/health`, `/predict/academic`, `/predict/placement`,
+       and `/models/benchmark`.
+
+  8. `ml-service-academic-placement/models/` & `data/students.csv`
+     - Purpose: Serialized `.joblib` pipelines, benchmark JSON, and 1,000-row
+       synthetic dataset for reproducible training and instant API startup.
+
+  9. `ml-service-academic-placement/Dockerfile` & `requirements.txt`
+     - Purpose: Reproducible container build on port 8000 running
+       `python src/train.py` at build time and serving via `uvicorn app:app`.
+
+================================================================================
+PART 6 — VIVA PREPARATION (SECTIONS 1 & 2 Q&A)
+================================================================================
+
+Q: Why use `interaction_only=True` in `PolynomialFeatures(degree=2)`?
+A: Setting `interaction_only=True` creates cross-product pairs (`x_i * x_j`)
+   without squaring individual terms (`x_i^2`). This keeps the expanded space
+   compact (28 features instead of 35) while still modeling real synergies like
+   `attendance_pct * internal_avg` and `dsa_score * dbms_score`.
+
+Q: Why wrap `SVC` in `CalibratedClassifierCV` instead of `SVC(probability=True)`?
+A: In scikit-learn 1.9+, `SVC(probability=True)` emits a deprecation warning.
+   Wrapping `SVC` in `CalibratedClassifierCV(base_svc, ensemble=False)` is the
+   modern, warning-free way to fit Platt-style probability calibration on top
+   of SVM decision margins.
+
+Q: Why did `ml-service-academic-placement` and `ml-service-placement-cohort`
+   yield slightly different Random Forest AUC scores (0.7436 vs. 0.7499)?
+A: Both use `random_seed=42`, but in `ml-service-academic-placement` the
+   generator also samples `next_cgpa` noise before sampling `placement_cleared`,
+   advancing the NumPy `default_rng(42)` stream slightly before drawing
+   placement labels. Both runs use identical 80/20 splitting and hyperparameters.
+
+================================================================================
+END OF DOCUMENT
+ML_Academic_Placement_Sections_1_2_Guide.txt | Student Success Platform
+================================================================================
