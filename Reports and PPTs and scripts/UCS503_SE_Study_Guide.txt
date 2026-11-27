@@ -1,0 +1,679 @@
+====================================================================
+UCS503 — SOFTWARE ENGINEERING: STUDY GUIDE (Project Edition)
+AI-Powered Student Success & Career Readiness Platform
+====================================================================
+This is a personal reading guide — not a script. Written to help you
+understand where every UCS503 syllabus topic shows up in the actual
+project. Casual, to-the-point, technically accurate.
+====================================================================
+
+
+────────────────────────────────────────────────────────────────────
+SECTION 1 — SOFTWARE ENGINEERING & PROCESSES
+────────────────────────────────────────────────────────────────────
+
+What is Software Engineering, actually?
+----------------------------------------
+SE is basically "how do you build software without it falling apart?"
+It applies engineering discipline — planning, design, testing,
+documentation — to what otherwise would just be "some code someone
+wrote." This project needed that discipline because it has 5 moving
+pieces (React frontend, Spring Boot backend, MySQL database, Python
+ML service, and a JWT security layer) that all have to work together
+reliably.
+
+Software characteristics that matter here:
+- Complexity: There's no single place where "the magic happens" — a
+  single CGPA prediction flows through React → Spring Boot REST →
+  PredictionService → MLClient → Python FastAPI → back up the chain.
+  That's complex, and it needed to be designed carefully.
+- Maintainability: We wrote docs (SRS, ARCHITECTURE.md, ERD.md,
+  TEST_PLAN.md), used Flyway for DB migrations, and used clear
+  package names so any new dev can understand it.
+- Reliability: The ML client has a heuristic fallback. If Python goes
+  down, the system still returns a prediction using:
+    predicted = prevCGPA × 0.70 + internalAvg × 0.030
+  ...clipped to [0, 10], tagged as `isFallback = true`. The user
+  never hits a hard error just because one service is down.
+
+Software Evolution
+-------------------
+Software never stays static. This project started as a monolith idea
+and evolved — the ML layer got separated into a FastAPI microservice
+so it can be upgraded independently. The two Flyway migration files
+(V1__init_schema.sql = initial schema, V2__seed_demo_data.sql = demo
+data) show how the DB itself evolves in a controlled way.
+
+Software Crisis — why this matters
+------------------------------------
+The "software crisis" from the 70s was about projects that ran over
+budget, over time, and delivered the wrong thing. The root causes
+were: no requirements discipline, no testing, no process. This
+project addresses all three: SRS.md defines exact requirements,
+TEST_PLAN.md defines test coverage, and we followed an iterative
+process model (not just "code and hope").
+
+Process Model — what we actually followed
+-------------------------------------------
+Pure Waterfall wouldn't work here because requirements evolved as we
+built (e.g., the fallback ML logic wasn't planned on day one). So the
+model is closer to Iterative + Incremental:
+- Each major feature (auth → student data → ML predictions →
+  recommendations) was built as its own increment
+- Each increment went through mini design → build → test cycles
+- This is also partially Evolutionary because the ML models evolved
+  (Linear Ridge → Polynomial Ridge → Random Forest) based on results
+
+The Agile elements (user stories, sprints) are covered in Section 5.
+
+
+────────────────────────────────────────────────────────────────────
+SECTION 2 — REQUIREMENTS ENGINEERING
+────────────────────────────────────────────────────────────────────
+
+Problem Analysis
+-----------------
+The core problem: students don't get timely, personalized academic
+guidance. Faculty can't track 300 students manually. Career readiness
+(skills, internships, projects) isn't tracked at all in most systems.
+Fixing this means: collect data → analyze → predict → recommend →
+display — all in one place.
+
+Elicitation & Validation
+--------------------------
+Requirements came from thinking through: who uses this? (students,
+faculty, admin), what do they need? (see grades, predict CGPA, get
+alerts, manage records), what are the limits? (data privacy, response
+times, mobile friendliness). Validation = checking that the SRS
+actually captures all of that before writing code.
+
+The SRS (docs/SRS.md) has:
+- FR-01 to FR-10: Functional Requirements
+  e.g., FR-03 = "System shall predict CGPA for next semester"
+       FR-07 = "System shall generate career readiness recommendations"
+- NFR-01 to NFR-06: Non-Functional Requirements
+  e.g., NFR-01 = API response < 2s under normal load
+       NFR-04 = JWT tokens expire in 24h
+
+Structured vs OO Analysis
+---------------------------
+Structured analysis uses DFDs and data dictionaries to model *what
+data flows where*. OO analysis uses UML to model *what objects exist
+and how they interact*. This project uses OO analysis (UML class
+diagrams for the entity model, sequence diagrams for auth flow) but
+the DFD way of thinking is still useful for understanding data flow:
+  Student input → PredictionService → MLClient → Python → DB → Response
+
+DFD & Data Dictionary
+-----------------------
+If you draw a DFD for this:
+- External entities: Student (browser), Admin (browser), Python ML
+- Processes: Authentication, Data Entry, Prediction, Recommendation
+- Data stores: MySQL tables (users, students, academic_records, etc.)
+- Data flows: JWT tokens, PredictionRequest DTOs, RecommendationResponse
+
+Data Dictionary entries (examples):
+- `cgpa`: DECIMAL(3,2), range [0.00, 10.00], represents cumulative GPA
+- `attendance`: DECIMAL(5,2), range [0.00, 100.00], class attendance %
+- `student_id`: VARCHAR(20), unique college roll number
+
+E-R Diagram
+------------
+Full ERD is in docs/ERD.md. The key entities and relationships:
+
+  users (1) ——— (1) students
+  students (1) ——— (N) academic_records
+  students (1) ——— (N) skills
+  students (1) ——— (N) projects
+  students (1) ——— (N) internships
+  students (1) ——— (N) predictions
+  academic_records (1) ——— (N) subject_results
+  students (1) ——— (N) recommendations
+  students (1) ——— (N) assessments
+
+10 tables total, all in 3NF. Important SQL constraints:
+  UNIQUE(email), UNIQUE(student_id, semester),
+  CHECK(cgpa BETWEEN 0.00 AND 10.00),
+  CHECK(attendance BETWEEN 0.00 AND 100.00),
+  ON DELETE CASCADE (deleting a student removes all their records)
+
+UML
+----
+Class modeling: The main entities (Student, AcademicRecord,
+Prediction, Recommendation) map 1:1 to JPA entities with @Entity,
+@Table, @OneToMany etc. The service layer (PredictionService,
+RecommendationService, StudentService) forms a separate class diagram
+showing dependencies.
+
+Scenario/Behavioral modeling:
+- Use case: "Student views CGPA prediction" — login → dashboard →
+  trigger prediction → view result with confidence score
+- Sequence diagram for JWT auth: Client → AuthController →
+  AuthenticationManager → UserDetailsService → JwtTokenProvider →
+  Client receives token
+
+SRS Documentation
+------------------
+docs/SRS.md is the formal SRS. It covers:
+- System scope and stakeholders
+- FR-01 to FR-10 (functional)
+- NFR-01 to NFR-06 (non-functional: performance, security, usability)
+- Constraints (MySQL 8.0, Java 17+, browser compatibility)
+- Assumptions (students have college email IDs, faculty has system
+  access)
+
+
+────────────────────────────────────────────────────────────────────
+SECTION 3 — SOFTWARE DESIGN & CONSTRUCTION
+────────────────────────────────────────────────────────────────────
+
+Core Design Principles
+-----------------------
+Abstraction: StudentService doesn't know SQL. It calls StudentRepository
+(a JPA interface), which handles the SQL. The service thinks at the
+"student object" level, not the "SELECT * FROM" level.
+
+Separation of Concerns (SoC): Four clear layers, nothing overlapping:
+  1. React (frontend) — only UI/UX
+  2. Spring Boot (backend) — only business logic + API
+  3. MySQL — only data persistence
+  4. Python FastAPI — only ML inference
+
+Each layer communicates through defined contracts (REST APIs, JPA
+repositories, HTTP calls to Python). No layer talks directly to
+another's internals.
+
+Information Hiding: The JwtTokenProvider class hides how tokens are
+generated. Everyone else just calls `generateToken(username)` and
+`validateToken(token)` — they don't know about HMAC-SHA256, the
+secret key, or expiry calculations. That's information hiding.
+
+Coupling & Cohesion:
+- Low coupling: MLClient can be swapped out (there's a FastApiMLClient
+  that extends it) without touching PredictionService. The fallback
+  logic is self-contained.
+- High cohesion: RecommendationService only does recommendations.
+  PredictionService only does predictions. SecurityConfig only
+  configures security. Each class has one clear job.
+
+Design Types in this project
+------------------------------
+Structured design: The rule engine (RuleBasedRecommendationEngine.java)
+is basically procedural — 7 if-then rules evaluated in sequence. That's
+structured design thinking applied inside an OO class.
+
+Object-Oriented design: The main architecture is OO — entities,
+services, repositories, controllers all as objects with clear
+responsibilities and interactions.
+
+Component-based design: Each Spring Boot package is a component:
+  com.student_success.controller
+  com.student_success.service
+  com.student_success.repository
+  com.student_success.security
+  com.student_success.ml
+  com.student_success.recommendation
+
+Event-driven: The frontend uses React's event system (onClick, onChange,
+form submit events) to drive the UI. Not a full event-driven backend,
+but events are the driver on the client side.
+
+Test-driven design (TDD): The recommendation engine tests (7 test
+methods in RecommendationEngineTest.java) were designed to match the 7
+business rules — you can see TDD thinking there even if it wasn't a
+strict red-green cycle.
+
+Architecture — MVC + Client-Server + Microservice
+---------------------------------------------------
+docs/ARCHITECTURE.md has the full 4-tier diagram. Summary:
+
+  Client Tier (React 18 + Vite + Tailwind)
+        ↕ HTTP/REST + JWT
+  Application Tier (Spring Boot 3.3.3 — Controllers, Services, Security)
+        ↕ JPA/Hibernate
+  Data Tier (MySQL 8.0)
+        ↕ HTTP (internal REST call)
+  ML Tier (Python 3.11 + FastAPI + scikit-learn)
+
+MVC within Spring Boot:
+  M = JPA Entities + Repositories
+  V = JSON responses (this is a REST API, not server-side HTML)
+  C = @RestController classes (StudentController, PredictionController,
+      RecommendationController, AuthController)
+
+Client-Server: React is the client, Spring Boot is the server. The
+browser never touches MySQL directly — always through the Spring Boot
+REST API.
+
+Data Design
+------------
+Two levels:
+- Logical: The ERD (entities, attributes, relationships in ERD.md)
+- Physical: The actual SQL DDL in V1__init_schema.sql (column types,
+  indexes, constraints, foreign keys)
+
+Coding Practices
+-----------------
+Refactoring: The ML layer started as a single MLClient, then
+FastApiMLClient was extracted as a subclass when the Python integration
+needed its own configuration. That's a refactor.
+
+Integration strategies: Bottom-up — data layer (entities + repos)
+first, then service layer, then controllers, then frontend integration.
+
+Internal documentation: Every major class has JavaDoc comments. The
+docs/ folder has ARCHITECTURE.md, SRS.md, ERD.md, TEST_PLAN.md. The
+README files explain setup, run commands, and project structure.
+
+
+────────────────────────────────────────────────────────────────────
+SECTION 4 — SOFTWARE VERIFICATION & VALIDATION (V&V)
+────────────────────────────────────────────────────────────────────
+
+V&V is basically: does it work correctly, and does it do the right thing?
+Verification = "did we build it right?" (against specs)
+Validation = "did we build the right thing?" (against user needs)
+
+Testing Overview
+-----------------
+Full test plan is in docs/TEST_PLAN.md. Numbers to remember:
+- 42 JUnit 5 tests (backend Java unit + integration tests)
+- 11 pytest tests (Python ML service tests)
+- UI verification tests (React components, auth flow, dashboard)
+
+Testing Levels
+---------------
+Unit testing: Individual classes in isolation.
+  Example: RecommendationEngineTest.java tests each of the 7 rules
+  separately. Rule 1: if DSA score < 60%, expect HIGH priority. Each
+  test sets up a mock student object and checks the output.
+
+Integration testing: Multiple components working together.
+  Example: AuthController integration test — sends a login POST,
+  checks that JWT comes back, then uses that JWT to call a protected
+  endpoint and verifies it works end-to-end.
+
+System testing: The full stack working together (frontend → backend →
+  database → ML). Manual walkthrough: login with demo account
+  (aarav.sharma@college.edu / Student@123), view dashboard, trigger
+  prediction, check recommendation output.
+
+Alpha/Beta:
+- Alpha = internal testing by the development team (what happened
+  during development)
+- Beta = giving it to actual students/faculty to try (not formally
+  done here but the demo accounts are set up for this)
+
+White-box testing: Tests written knowing the internal code.
+  The 7 JUnit tests for RuleBasedRecommendationEngine.java are
+  white-box — they test each branch of the if-then logic inside.
+
+Black-box testing: Tests written from the external behavior.
+  API endpoint tests that send HTTP requests and check responses
+  without caring about internal implementation — just: does /api/
+  predictions/student/{id} return a valid prediction JSON?
+
+Functional vs Structural testing:
+  Functional = does FR-03 (CGPA prediction) work? Yes, PredictionService
+  calls ML, gets result, stores it, returns it.
+  Structural = test coverage of the actual code paths. All 7 rules in
+  the recommendation engine are covered.
+
+Test Plan & Test Specification
+--------------------------------
+docs/TEST_PLAN.md documents:
+- Test cases with IDs (TC-001, TC-002, etc.)
+- Input conditions
+- Expected output
+- Pass/fail criteria
+- Who's responsible for what
+
+Debugging
+----------
+Spring Boot's logging (`@Slf4j`, `log.info(...)`) is used throughout.
+When the ML fallback kicks in, it logs: "ML service unavailable,
+using heuristic fallback for student {id}". That's how you'd debug
+why a prediction is marked `isFallback = true`.
+
+
+────────────────────────────────────────────────────────────────────
+SECTION 5 — AGILE METHODOLOGIES
+────────────────────────────────────────────────────────────────────
+
+Agile Manifesto — the 4 values
+--------------------------------
+1. Individuals & interactions > processes & tools
+2. Working software > comprehensive documentation
+3. Customer collaboration > contract negotiation
+4. Responding to change > following a plan
+
+This project applied these: the ML model selection (which algorithm
+to use) changed based on benchmark results mid-development. That's
+"responding to change" in practice.
+
+Scrum
+------
+If this were run with Scrum:
+- Product Backlog: everything that needs to be built (auth, student
+  dashboard, CGPA prediction, recommendations, admin panel)
+- Sprint Planning: pick the top priority items for a 2-week sprint
+- Sprint Backlog: "Implement JWT auth" for Sprint 1
+- Daily Standup: quick sync on blockers
+- Sprint Review: demo the working auth flow to stakeholders
+- Retrospective: what to improve next sprint
+
+The natural sprint order here would be:
+  Sprint 1: DB schema + auth
+  Sprint 2: Student data CRUD + API
+  Sprint 3: ML prediction service
+  Sprint 4: Recommendation engine
+  Sprint 5: React frontend
+  Sprint 6: Integration + testing + polish
+
+XP (Extreme Programming)
+--------------------------
+XP's 12 practices and where they appear:
+- Simple Design: each class does one thing (high cohesion)
+- Testing: 42 JUnit + 11 pytest
+- Refactoring: MLClient → FastApiMLClient extraction
+- Pair Programming: not formally done, but code review is equivalent
+- Small Releases: each layer was delivered as a working piece before
+  the next was started
+- Continuous Integration: running tests before merging branches
+- Coding Standards: consistent Java package naming, React component
+  conventions, Tailwind CSS utility classes
+
+XP Values: Communication (docs + comments), Simplicity (SoC,
+single-responsibility), Feedback (tests give immediate feedback),
+Courage (willing to refactor when needed).
+
+Spikes: When we weren't sure which ML model to use, we ran experiments
+comparing Linear Ridge (R²=0.9726) vs Polynomial Ridge (R²=0.9762)
+vs Random Forest (ROC-AUC=0.7436). That experiment = an XP spike.
+Velocity: If you tracked story points per sprint, that's velocity.
+
+User Stories
+-------------
+Format: "As a [user], I want to [action], so that [benefit]"
+
+Examples:
+- "As a student, I want to see my predicted CGPA, so I can plan my
+  study strategy for next semester."
+- "As a faculty member, I want to view students with attendance below
+  75%, so I can intervene early."
+- "As an admin, I want to manage student records, so I can keep the
+  system data accurate."
+
+Each FR in SRS.md maps to one or more user stories.
+
+Story Cards & UI Sketching
+-----------------------------
+Story cards are physical (or digital) index cards with the user story,
+acceptance criteria, and effort estimate. For example:
+
+  STORY CARD: CGPA Prediction
+  ----------------------------
+  As a student, I want to predict my next CGPA
+  Acceptance: Shows predicted value + confidence score + model version
+  Effort: 8 story points
+  Dependencies: ML service must be running (or fallback active)
+
+UI sketching (wireframes) would show: navigation bar → dashboard →
+prediction card → recommendation list. The React components in the
+frontend directly reflect these sketches:
+  DashboardPage → PredictionCard → RecommendationList
+
+Other Agile Frameworks
+-----------------------
+FDD (Feature-Driven Development): Build by feature. Here:
+  Feature 1: Authentication (login/register)
+  Feature 2: Academic record management
+  Feature 3: CGPA prediction
+  Feature 4: Career recommendations
+  Feature 5: Admin management
+That's essentially FDD without the formal label.
+
+DSDM (Dynamic Systems Development Method): Emphasizes fixed time and
+cost, variable features. The fallback heuristic is a great example —
+when the ML feature wasn't ready, the fallback ensured something
+still shipped.
+
+ASD (Adaptive Software Development): Speculate → Collaborate →
+Learn. The ML model selection was adaptive — we speculated on which
+model would work, tried them all, learned from benchmarks, adapted.
+
+Crystal: Lightweight, people-focused. The small team size here fits
+Crystal Clear (smallest team size variant). Documentation is "just
+enough" — not overdone.
+
+TDD (Test-Driven Development): The 7 recommendation rules have 7
+matching tests. Whether they were written strictly test-first or not,
+the correspondence shows TDD thinking. Each rule has a clear test.
+
+
+────────────────────────────────────────────────────────────────────
+SECTION 6 — SOFTWARE PROJECT MANAGEMENT
+────────────────────────────────────────────────────────────────────
+
+Scope Management
+-----------------
+Scope = what the project does AND what it doesn't do. This project
+is scoped to:
+  ✓ Academic performance tracking
+  ✓ CGPA prediction (ML + fallback)
+  ✓ Rule-based career recommendations
+  ✓ Student/Admin/Faculty roles
+
+NOT in scope (no scope creep):
+  ✗ Email/SMS notifications
+  ✗ Mobile app
+  ✗ Payment/fees management
+  ✗ Course scheduling
+
+Defining scope upfront prevents the team from endlessly adding
+features (scope creep) and helps estimate time and cost.
+
+Time Estimation
+----------------
+Techniques:
+- Expert judgment: "JWT auth will take about a week"
+- Analogy: "The recommendation engine is similar to a rule engine I
+  built before, that took 3 days"
+- Story points + velocity: Once you know your team does ~20 points
+  per sprint, you can estimate total sprints needed
+
+For this project, 6 sprints × 2 weeks = ~12 weeks is a reasonable
+estimate for a team of 3-4 people.
+
+Cost Estimation
+----------------
+Main cost factors:
+- Development time (team salary / opportunity cost)
+- Infrastructure: MySQL (free), Spring Boot (free), Python (free),
+  React (free) — essentially zero licensing cost
+- Hosting: AWS/Heroku/Railway for backend, Vercel/Netlify for frontend
+- If using cloud ML (optional): API costs
+
+COCOMO-style: for a ~15,000 lines of code project (all layers
+combined), organic mode COCOMO would estimate around 20-30 person-months
+for a small team. This matches the 6-sprint estimate.
+
+Risk Management
+----------------
+Risks and mitigations actually used:
+1. Risk: Python ML service might go down
+   Mitigation: Heuristic fallback in MLClient.java (implemented)
+
+2. Risk: MySQL schema changes break the app
+   Mitigation: Flyway version-controlled migrations (implemented)
+
+3. Risk: JWT tokens can be intercepted
+   Mitigation: Short expiry (24h), HTTPS in production, tokens stored
+   in memory not localStorage (mitigation documented)
+
+4. Risk: ML model accuracy might be low
+   Mitigation: Benchmarked 3 models, picked best (Polynomial Ridge
+   R²=0.9762)
+
+SCM — Source Configuration Management
+----------------------------------------
+Git is the SCM tool. Version control practices:
+- Feature branches (feature/auth, feature/ml-service, etc.)
+- Meaningful commit messages
+- Flyway for DB versioning (V1, V2 migration files)
+- README documents how to clone, configure, and run
+
+Configuration management also covers environment-specific settings
+— database URLs, JWT secrets, Python service URL — handled through
+Spring Boot's application.properties / application.yml.
+
+
+────────────────────────────────────────────────────────────────────
+SECTION 7 — CASE TOOLS
+────────────────────────────────────────────────────────────────────
+
+CASE = Computer-Aided Software Engineering. These are tools that
+automate or assist the SE process.
+
+Tools used in this project:
+
+IntelliJ IDEA / VS Code
+  → IDE support: code completion, refactoring, debugging, test running
+
+Maven (build automation)
+  → pom.xml manages dependencies (Spring Boot, JPA, JWT, etc.)
+  → Automates compile → test → package lifecycle
+
+JUnit 5 (automated testing CASE tool)
+  → 42 tests run automatically, any regression is caught instantly
+
+Flyway (DB migration CASE tool)
+  → Version-controls the database schema automatically
+
+Postman / curl (API testing CASE tool)
+  → Test REST endpoints without needing the frontend
+
+draw.io / Mermaid (diagramming CASE tools)
+  → ERD in ERD.md uses Mermaid syntax
+  → Architecture diagrams in ARCHITECTURE.md use Mermaid
+
+Git + GitHub (SCM CASE tool)
+  → Full version control, branch management, history tracking
+
+Rational Software Suite (from syllabus — mentioned for completeness):
+  → Rational Rose for UML modeling
+  → Rational Unified Process (RUP) as a formal process framework
+  → This project didn't use the actual Rational suite, but the same
+    outputs exist: UML diagrams, use cases, architecture docs — just
+    in modern equivalents (draw.io, Mermaid, Markdown)
+
+
+────────────────────────────────────────────────────────────────────
+SECTION 8 — QUICK VIVA PREP (Q&A style)
+────────────────────────────────────────────────────────────────────
+
+Q: What process model did you follow?
+A: Iterative + Incremental. Each major feature (auth, data, ML,
+   recommendations, frontend) was built as a separate increment with
+   its own design-build-test mini-cycle. Some Agile elements (user
+   stories, sprints) also applied.
+
+Q: How does your SRS handle non-functional requirements?
+A: docs/SRS.md has NFR-01 to NFR-06. Key ones: API response under 2s,
+   JWT tokens expire in 24h, 99.5% uptime target, WCAG accessibility.
+
+Q: Explain coupling and cohesion with an example from your project.
+A: Low coupling: MLClient and FastApiMLClient are loosely coupled —
+   PredictionService depends on the MLClient interface, not a specific
+   implementation. High cohesion: SecurityConfig only does security
+   configuration — CORS, JWT filter chain, endpoint permissions.
+
+Q: What's your fallback strategy when the ML service is down?
+A: MLClient.java has a heuristic: predicted = prevCGPA × 0.70 +
+   internalAvg × 0.030, clipped to [0, 10]. Returns with isFallback=true
+   and modelVersion="academic-baseline-heuristic-v1" so the UI can
+   show a warning.
+
+Q: How did you do testing? What types?
+A: Unit testing (42 JUnit 5 tests — each class tested in isolation),
+   integration testing (auth flow end-to-end), system testing (full
+   stack manual walkthrough), and white-box testing (all 7 recommendation
+   rule branches covered). Python ML has 11 pytest tests for model
+   accuracy and API endpoints.
+
+Q: What's the database schema design and why 3NF?
+A: 10 tables, 3NF. 3NF eliminates transitive dependencies — e.g.,
+   student name and roll number aren't stored in academic_records,
+   just the foreign key to students. This prevents update anomalies.
+   ON DELETE CASCADE ensures referential integrity.
+
+Q: Explain your recommendation engine.
+A: It's rule-based (RuleBasedRecommendationEngine.java). 7 rules:
+   DSA<60% → HIGH, DBMS<60% → HIGH, Attendance<75% → HIGH,
+   Projects==0 → MEDIUM, CGPA declining trend → MEDIUM,
+   Aptitude<65% → MEDIUM, No internships at sem≥6 → LOW.
+   Each rule produces a Recommendation object with priority, category,
+   message, and suggested actions.
+
+Q: Why did you choose Polynomial Ridge over other ML models?
+A: Benchmarked 3 models. Linear Ridge gave R²=0.9726, Polynomial Ridge
+   gave R²=0.9762 (better fit), Random Forest gave ROC-AUC=0.7436
+   (better for classification, not regression). For CGPA prediction
+   (regression task), Polynomial Ridge won.
+
+Q: How is security implemented?
+A: JWT-based authentication. SecurityConfig sets up a filter chain:
+   /api/auth/** → public, /api/admin/** → requires ADMIN role,
+   everything else → requires authentication. JwtTokenProvider handles
+   HMAC-SHA256 token generation and validation. Tokens expire in 24h.
+
+Q: What's the architecture pattern?
+A: 4-tier: Client tier (React), Application tier (Spring Boot),
+   Data tier (MySQL), ML tier (Python FastAPI). Within Spring Boot,
+   it's MVC — Controllers handle HTTP, Services handle business logic,
+   Repositories handle data access. Overall it's a client-server model
+   with a microservice for ML.
+
+
+────────────────────────────────────────────────────────────────────
+QUICK REFERENCE — Numbers & Facts to Remember
+────────────────────────────────────────────────────────────────────
+
+Tech stack:
+  Java 17/21 + Spring Boot 3.3.3 + MySQL 8.0
+  Python 3.11 + FastAPI + scikit-learn
+  React 18 + Vite + Tailwind CSS
+
+Tests:
+  42 JUnit 5 (backend) + 11 pytest (Python ML)
+
+ML models & results:
+  Linear Ridge R² = 0.9726
+  Polynomial Ridge R² = 0.9762  ← chosen for regression
+  Random Forest ROC-AUC = 0.7436  ← better for classification
+
+Fallback formula:
+  predicted = prevCGPA × 0.70 + internalAvg × 0.030  (clipped 0-10)
+
+Database:
+  10 tables, 3NF, Flyway V1 (schema) + V2 (seed data)
+
+Recommendation rules: 7 total
+  HIGH priority: DSA<60%, DBMS<60%, Attendance<75%
+  MEDIUM priority: Projects==0, CGPA declining, Aptitude<65%
+  LOW priority: No internships at semester ≥ 6
+
+SRS:
+  FR-01 to FR-10 (functional)
+  NFR-01 to NFR-06 (non-functional)
+
+Demo accounts:
+  Student: aarav.sharma@college.edu / Student@123
+  Admin:   admin@college.edu / Admin@123
+
+Main docs:
+  docs/SRS.md, docs/ARCHITECTURE.md, docs/ERD.md, docs/TEST_PLAN.md
+
+====================================================================
+END OF GUIDE
+====================================================================

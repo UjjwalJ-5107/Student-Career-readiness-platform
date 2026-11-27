@@ -1,0 +1,73 @@
+{
+  "timestamp": "2026-11-27T09:38:09.997641+00:00",
+  "edition": "academic-placement (Sections 1 & 2)",
+  "total_records": 1000,
+  "train_records": 800,
+  "test_records": 200,
+  "feature_columns": [
+    "previous_cgpa",
+    "attendance_pct",
+    "internal_avg",
+    "dsa_score",
+    "dbms_score",
+    "projects_count",
+    "internship_months"
+  ],
+  "category_1_academic_regression": {
+    "model_a": {
+      "name": "Linear Ridge Regression",
+      "metrics": {
+        "mae": 0.1579,
+        "rmse": 0.2032,
+        "r2": 0.9726,
+        "pearson_r": 0.9863,
+        "best_alpha": 0.001
+      }
+    },
+    "model_b": {
+      "name": "Polynomial Ridge Regression",
+      "metrics": {
+        "mae": 0.1508,
+        "rmse": 0.1892,
+        "r2": 0.9762,
+        "pearson_r": 0.9883,
+        "best_alpha": 4.7149
+      }
+    },
+    "selected_winner": "academic-ridge-poly-v1.0"
+  },
+  "category_2_placement_classification": {
+    "model_a": {
+      "name": "Support Vector Machine (RBF Kernel)",
+      "metrics": {
+        "accuracy": 0.71,
+        "sensitivity": 0.8451,
+        "specificity": 0.3793,
+        "precision": 0.7692,
+        "f1": 0.8054,
+        "roc_auc": 0.7353
+      }
+    },
+    "model_b": {
+      "name": "Random Forest Classifier",
+      "metrics": {
+        "accuracy": 0.72,
+        "sensitivity": 0.7606,
+        "specificity": 0.6207,
+        "precision": 0.8308,
+        "f1": 0.7941,
+        "roc_auc": 0.7436,
+        "feature_importances": {
+          "previous_cgpa": 0.2017,
+          "projects_count": 0.1634,
+          "dsa_score": 0.1583,
+          "internship_months": 0.1382,
+          "internal_avg": 0.1369,
+          "attendance_pct": 0.102,
+          "dbms_score": 0.0995
+        }
+      }
+    },
+    "selected_winner": "placement-rf-v1.0"
+  }
+}

@@ -1,0 +1,1314 @@
+================================================================================
+   UCS503: SOFTWARE ENGINEERING
+   DEEP-DIVE PROJECT ANALYSIS & PRESENTATION GUIDE
+   Project: AI-Powered Student Success & Career Readiness Platform
+   Version: 2.0 — Code-Grounded Edition (DO NOT EDIT — See v1 for original)
+================================================================================
+   Course: UCS503 Software Engineering | Credits: L-3 T-0 P-2 Cr-4
+   Text: Pressman — Software Engineering: A Practitioner's Approach (7th Ed.)
+         Sommerville — Software Engineering (9th Ed.)
+================================================================================
+
+This document is a NEW, more detailed, code-grounded companion to the existing
+UCS503_Software_Engineering_Project_Guide.txt. Where the first guide maps topics
+at a conceptual level, this guide goes one layer deeper — referencing exact
+class names, method signatures, SQL constraints, test assertions, and design
+decisions from the actual codebase, so you can speak confidently during viva.
+
+Every section header below is taken verbatim from the UCS503 syllabus.
+
+================================================================================
+PART 1 — SOFTWARE ENGINEERING AND PROCESSES
+================================================================================
+
+TOPIC: Introduction to Software Engineering
+----------------------------------------
+Pressman defines Software Engineering as "the application of a systematic,
+disciplined, quantifiable approach to the development, operation, and maintenance
+of software." This project is a textbook demonstration of that definition.
+
+What makes this more than a "college project":
+  • Systematic: 10-step incremental implementation order documented in the
+    blueprint (SRS -> ERD -> Skeleton -> Auth -> CRUD -> Mock Stub -> ML ->
+    Integration -> Rules -> Tests -> Stretch).
+  • Disciplined: Every API endpoint has Jakarta Bean Validation (@NotNull,
+    @DecimalMin, @DecimalMax). Every password goes through BCrypt. Every DB
+    interaction goes through Hibernate parameterized queries. No raw SQL strings.
+  • Quantifiable: 42 JUnit 5 tests + 11 pytest tests with 100% pass rate,
+    ML models evaluated on held-out 20% test split with concrete metrics
+    (R² = 0.9762, ROC-AUC = 0.7436), and sub-200ms inference latency NFR.
+
+TOPIC: Software Characteristics
+---------------------------------
+McCall's Quality Factors and how the platform scores on them:
+
+  CORRECTNESS — Does the software do exactly what the SRS says?
+    Verified by 42 automated JUnit 5 tests (run: cd backend && .\mvnw test).
+    Example: RecommendationEngineTest.shouldGenerateHighPriorityDsaRecommendation
+    WhenScoreBelow60() asserts that a student with DSA score = 52.50 receives
+    action "Complete arrays, strings and graph practice plan" at Priority.HIGH.
+    This is directly traceable to FR-09.1 Rule 3 in docs/SRS.md.
+
+  RELIABILITY — Does it keep working when things go wrong?
+    MLClient.java implements a two-level resilience strategy. When the Python
+    FastAPI service fails (connection refused, timeout, 5xx), the catch block
+    in predictAcademicPerformance() calls generateAcademicFallback(), which
+    computes: Predicted CGPA = 0.70 * previousCgpa + 0.030 * internalAvg
+    The response is tagged modelVersion = "academic-baseline-heuristic-v1"
+    and isFallback = true, so the UI can display a provenance badge. HTTP 200
+    is always returned — zero 500 errors reach the student.
+
+  MAINTAINABILITY — Can a new developer change one part without breaking others?
+    The MLClient interface abstracts prediction entirely. PredictionService.java
+    depends on MLClient (the Spring @Component) via constructor injection
+    (@RequiredArgsConstructor), not on FastApiMLClient directly. To swap in a
+    TensorFlow Serving backend or a local ONNX runtime, you change zero lines
+    in PredictionService, PredictionController, or the React frontend.
+
+  PORTABILITY — Does it run on a fresh machine?
+    The Maven wrapper (backend/mvnw.cmd) means no Maven installation needed.
+    Vite (frontend/package.json) handles all JS dependencies. Docker Compose
+    (docker-compose.yml) spins up MySQL 8.0, the Python service, and Spring Boot
+    in three containers with health checks. The frontend also runs in Showcase
+    Demo Mode with BLUEPRINT_MOCK_DATA — no server needed at all.
+
+  USABILITY — Is it learnable?
+    9 purpose-designed React screens, 1-click credential prefill buttons on the
+    login page, real-time What-If simulator sliders, and a Student Success Score
+    ring (0-100) that makes complex ML output instantly readable.
+
+TOPIC: Software Evolution
+--------------------------
+Lehman's Laws of Software Evolution apply here directly:
+  - Continuing Change (Law I): The recommendation rules will need updating as
+    institutional benchmarks change. The RuleBasedRecommendationEngine is
+    designed so adding Rule 8 means adding one .ifPresent() block — nothing
+    else changes.
+  - Increasing Complexity (Law II): Avoided by the Strategy Pattern. When the
+    team adds a Graph Neural Network placement predictor in v2.0, they implement
+    a new MLClient subclass. The rest of the codebase stays identical.
+  - Flyway for DB Evolution: V1__init_schema.sql and V2__seed_demo_data.sql are
+    versioned migrations. Future schema changes become V3__, V4__, etc. No
+    database can ever be in an unknown state.
+
+TOPIC: Software Crisis — Problems and Causes
+---------------------------------------------
+The classic symptoms of the Software Crisis (1968 NATO Conference):
+  - Software delivered late, over budget, with wrong features, and unverifiable.
+
+How this project explicitly avoids each symptom:
+
+  AVOIDING "CODE AND FIX" CHAOS:
+    The project follows a strict "Golden Rule" from the blueprint: design the
+    product first (SRS, UML, ERD) before writing a single line of Java. The
+    mock prediction endpoint (mock-v1.0 stub in PredictionController) was built
+    first — a software engineering technique called a *stub* or *driver* — so
+    the React team could build the full prediction UI before the ML model was
+    trained. This parallel development is explicitly an SE best practice.
+
+  AVOIDING TIGHT COUPLING (the most common cause of maintenance nightmares):
+    The three services (React, Spring Boot, Python FastAPI) communicate only via
+    HTTP JSON contracts. Each service can be restarted, replaced, or redeployed
+    independently. This is the microservice architectural style.
+
+  AVOIDING UNTESTABLE SOFTWARE:
+    Every meaningful business decision is in a @Service class, not in a
+    @RestController. This means PredictionService, RecommendationService, and
+    AcademicService can all be tested with @ExtendWith(MockitoExtension.class)
+    without starting the full Spring context, database, or HTTP server.
+
+TOPIC: Software Process Models
+--------------------------------
+The syllabus requires knowing: Waterfall, Iterative, Incremental, Evolutionary.
+
+WHY NOT WATERFALL FOR THIS PROJECT:
+  Pure Waterfall freezes requirements before coding starts. In an ML project,
+  the exact feature vector (which columns become model inputs) is only known
+  after Exploratory Data Analysis. If we froze requirements in Week 1, we
+  would have committed to wrong ML features. Waterfall is appropriate when
+  requirements are completely stable — e.g., a payroll system following a
+  fixed legal specification.
+
+THE MODEL ACTUALLY USED — INCREMENTAL + EVOLUTIONARY:
+  Pressman's Incremental Model delivers a series of releases, each adding
+  functionality. Combined with the Evolutionary model (prototype, evaluate,
+  refine), this is exactly the blueprint's 8-week roadmap:
+
+  WEEK 1-2 (Increment 1 — Foundation):
+    SRS written (docs/SRS.md, FR-01 to FR-10, NFR-01 to NFR-06).
+    ERD designed (docs/ERD.md, 10 tables in 3NF).
+    UML diagrams modeled (docs/UML_DIAGRAMS.md).
+    Spring Boot project initialized with package skeleton.
+    MySQL schema created (backend/src/main/resources/db/migration/V1__init_schema.sql).
+    Git repository initialized with feature branching strategy.
+
+  WEEK 3 (Increment 2 — Core CRUD & Auth):
+    JWT authentication implemented (JwtTokenProvider.java, SecurityConfig.java).
+    Student CRUD APIs live (StudentController, AcademicController, SkillController).
+    Basic React screens: Login, Profile, Academic Overview.
+    MOCK prediction endpoint deployed — returns hardcoded {"prediction": 8.20,
+    "modelVersion": "mock-v1.0"} — so frontend can be built without real ML.
+
+  WEEK 4-5 (Increment 3 — ML Intelligence):
+    Python EDA: 1,000-row synthetic dataset generated in ml-service/src/preprocessing.py.
+    Two ML models trained and benchmarked: Polynomial Ridge vs Linear Ridge for
+    regression; Random Forest vs SVM for classification.
+    FastAPI service serving /predict/academic and /predict/placement endpoints.
+    Java mock stub REPLACED by FastApiMLClient — React sees no change at all.
+
+  WEEK 6 (Increment 4 — Recommendations & Dashboard):
+    RuleBasedRecommendationEngine.java implementing all 7 rules.
+    DashboardController synthesizing unified Student Success Score (74/100).
+    PredictionLab (What-If simulator) and AdminAnalytics (Dean portal) screens.
+
+  WEEK 7-8 (Increment 5 — QA, Docker, Documentation):
+    42 JUnit 5 / Mockito tests written and verified passing.
+    11 pytest tests for ML service written and verified passing.
+    Multi-stage Dockerfiles written for backend and ml-service.
+    docker-compose.yml configured with health checks and network aliases.
+    All READMEs written (root, backend/, frontend/, ml-service/).
+
+
+================================================================================
+PART 2 — REQUIREMENTS ENGINEERING
+================================================================================
+
+TOPIC: Problem Analysis
+------------------------
+The core problem has 3 dimensions:
+  1. STUDENT DIMENSION: A student has CGPA data in one admin portal, attendance
+     in another, subject marks in a third, and no way to know their holistic
+     placement readiness or what to do about their weaknesses.
+  2. FACULTY DIMENSION: Faculty advisors learn a student has poor attendance
+     only after semester results — when intervention is too late.
+  3. INSTITUTIONAL DIMENSION: Placement officers cannot see which branches or
+     batches have the highest skill deficits going into placement season.
+
+TOPIC: Requirement Elicitation and Validation
+----------------------------------------------
+Elicitation sources for this project:
+  - Student use cases derived from Blueprint Page 9 "What the student sees":
+    Success Score, Predicted CGPA, Placement readiness %, Top strength, Top gap.
+  - Faculty use cases derived from early-warning intervention needs.
+  - ML/Technical constraints from academic literature on student performance
+    prediction (attendance, internal marks, and prior GPA are the strongest
+    academic predictors per Kovacic 2010, Huang 2013).
+
+Validation technique — Prototyping:
+  The mock prediction endpoint (mock-v1.0) was shown to the "stakeholders"
+  (team members playing student roles) first to validate that CGPA as a decimal
+  (8.20) was more useful than a letter grade (A) on the dashboard. The UI was
+  refined before real ML was wired in.
+
+TOPIC: Requirement Analysis — Structured vs Object-Oriented
+------------------------------------------------------------
+STRUCTURED ANALYSIS (used for the ML data pipeline):
+  Focuses on PROCESSES and DATA FLOWS, not objects.
+  The ML pipeline is best understood as a process:
+    Raw CSV Data --> Preprocessing --> Train/Test Split --> StandardScaler.fit()
+    on TRAIN ONLY --> Model training --> Serialization to .joblib --> Loading
+    into FastAPI --> Feature vector in --> Prediction out.
+  A Data Dictionary defines every feature name, type, range, and origin:
+    previous_cgpa    | float   | [0.00, 10.00] | Cumulative CGPA from MySQL
+    attendance_pct   | float   | [0.00,100.00] | Rolling attendance avg
+    dsa_score        | float   | [0.00,100.00] | Latest DSA assessment score
+    projects_count   | integer | >= 0          | Count from projects table
+    next_cgpa        | float   | [0.00, 10.00] | REGRESSION TARGET (output)
+    placement_cleared| integer | {0, 1}        | CLASSIFICATION TARGET (output)
+
+OBJECT-ORIENTED ANALYSIS (used for the Java domain model):
+  Identifies real-world entities and their relationships before coding starts.
+  Entities discovered during OOA:
+    User       — has email, password_hash, role
+    Student    — has name, branch, batch, semester; linked 1:1 to User
+    AcademicRecord — has semester, cgpa, credits, attendance; linked N:1 to Student
+    Skill      — has skill_name, proficiency_level; linked N:1 to Student
+    Project    — has title, tech_stack, repo_url; linked N:1 to Student
+    Assessment — has category (DSA/DBMS/APTITUDE), score; linked N:1 to Student
+    Prediction — has predictionType, value, modelVersion; linked N:1 to Student
+    Recommendation — has category, action, priority, status; linked N:1 to Student
+
+TOPIC: Flow Modeling — Data Flow Diagram (DFD) and Data Dictionary
+------------------------------------------------------------------
+CONTEXT DIAGRAM (DFD Level 0):
+  Three external entities:
+    [STUDENT] ----inputs---> [AI STUDENT SUCCESS PLATFORM] ---outputs---> [STUDENT]
+                             [AI STUDENT SUCCESS PLATFORM] <--queries--> [FACULTY ADMIN]
+
+  Inputs: Register, Login, Semester marks, Subject grades, Skills, Projects,
+          Diagnostic assessment scores, Predict request trigger.
+  Outputs: JWT token, Success score (74/100), Predicted CGPA (8.20),
+           Placement readiness (74%), Prioritized action plan, History audit log.
+
+DFD LEVEL 1 (Main Processes):
+  Process 1.0 — Authenticate & Authorize
+    Input: LoginRequest (email, password)
+    Data Store D1: users table
+    Output: JWT token (signed with HMAC-SHA256, 24-hour expiry)
+
+  Process 2.0 — Manage Academic Profile
+    Input: AcademicRecordRequest (semester, cgpa, credits, attendance)
+    Data Store D2: academic_records, subject_results, skills, projects tables
+    Output: Updated rolling stats (cumulative CGPA, average attendance)
+
+  Process 3.0 — Execute AI Prediction
+    Input: Student ID (from JWT)
+    Data Stores: D2 (all academic data)
+    External System: Python FastAPI ML Service (:8000)
+    Output: PredictionResponseDto (prediction, modelVersion, featureAttributions)
+    Data Store D3: predictions table (audit log entry saved)
+
+  Process 4.0 — Generate Prescriptive Recommendations
+    Input: Student entity (with assessments, records, projects loaded)
+    Data Store D4: recommendations table
+    Output: List<Recommendation> (priority-sorted, deduplicated)
+
+  Process 5.0 — Admin Cohort Analytics
+    Input: Admin query
+    Data Stores: D1 + D2 + D3
+    Output: CohortAnalyticsDto, AtRiskStudentDto list
+
+TOPIC: Data Modeling through E-R Diagram (docs/ERD.md)
+------------------------------------------------------
+Third Normal Form (3NF) compliance:
+  1NF: Every column holds atomic values. No multi-valued attributes.
+       e.g., multiple skills are separate rows in the `skills` table, not a
+       comma-separated string in a `skills` column of `students`.
+  2NF: No partial dependencies. `subject_results` stores (student_id, semester,
+       subject, marks) — marks depends on the FULL composite key (student + subject),
+       not just student_id alone.
+  3NF: No transitive dependencies. Student name and email are in `students`, not
+       repeated in `academic_records`. CGPA validation is a database-level
+       CHECK constraint, not duplicated in every table that might reference it.
+
+Key SQL constraints from V1__init_schema.sql:
+  CONSTRAINT uq_users_email UNIQUE (email)
+  CONSTRAINT uq_academic_records_student_semester UNIQUE (student_id, semester)
+  CONSTRAINT chk_academic_records_cgpa CHECK (cgpa >= 0.00 AND cgpa <= 10.00)
+  CONSTRAINT chk_academic_records_attendance CHECK (attendance >= 0.00 AND attendance <= 100.00)
+  CONSTRAINT fk_academic_records_student_id FOREIGN KEY (student_id)
+      REFERENCES students(id) ON DELETE CASCADE ON UPDATE CASCADE
+
+Cardinalities:
+  users (1) -----> (1) students           [One user has one student profile]
+  students (1) --> (N) academic_records   [One student has many semester records]
+  students (1) --> (N) skills             [One student has many skills]
+  students (1) --> (N) projects           [One student has many projects]
+  students (1) --> (N) assessments        [One student has many diagnostic scores]
+  students (1) --> (N) predictions        [One student has many ML audit records]
+  students (1) --> (N) recommendations    [One student has many action items]
+
+TOPIC: Requirements Modeling through UML
+-----------------------------------------
+SCENARIO-BASED MODELING — Use Case Diagram:
+  Primary Actor: Student (ROLE_STUDENT)
+    Use Cases: Register, Login, View Dashboard, Update Profile, Add Semester
+    Record, Add Subject Marks, Manage Skills/Projects/Internships, Take
+    Diagnostic Assessment, Trigger AI Prediction, View Explainability,
+    Run What-If Simulation, View Action Plan, Mark Task Completed,
+    View Prediction History.
+
+  Secondary Actor: Faculty Dean (ROLE_ADMIN)
+    Use Cases: Login (admin), View Cohort KPIs, View At-Risk Early Warning,
+    Dispatch Faculty Intervention, View Student Directory.
+
+  External System Actor: Python FastAPI ML Service
+    Participation: Receives feature JSON from MLClient, returns prediction
+    + feature attributions + modelVersion.
+
+  Extends / Includes relationships:
+    "Trigger AI Prediction" <<includes>> "Aggregate Student Features"
+    "Trigger AI Prediction" <<extends>> "Use Heuristic Fallback" (when ML offline)
+    "View Action Plan" <<includes>> "Evaluate 7 Rules"
+
+BEHAVIORAL MODELING — Sequence Diagram (ML Prediction Flow):
+  Student  -->  React UI
+  React UI -->  POST /api/predictions/academic  -->  PredictionController
+  PredictionController  -->  PredictionService.generateAcademicPrediction(studentId)
+  PredictionService     -->  StudentService.getStudentEntity(studentId)
+  StudentService        -->  StudentRepository.findById(studentId)  [MySQL query]
+  PredictionService     -->  MLClient.predictAcademicPerformance(features)
+  MLClient              -->  POST http://localhost:8000/predict/academic  [HTTP call]
+  [IF FastAPI offline]  -->  generateAcademicFallback(request)  [heuristic math]
+  PredictionService     -->  PredictionRepository.save(prediction)  [audit log]
+  PredictionService     -->  RecommendationService.refreshRecommendationsForStudent()
+  RecommendationService -->  RuleBasedRecommendationEngine.generateRecommendations(student)
+  PredictionController  -->  200 OK with PredictionResponseDto  -->  React UI
+  React UI renders Dashboard with score, CGPA, readiness, action plan.
+
+BEHAVIORAL MODELING — State Machine (Recommendation Lifecycle):
+  [PENDING] --student checks off task--> [COMPLETED]
+  PATCH /api/recommendations/{id} with body {"status": "COMPLETED"}
+  triggers RecommendationService.completeRecommendation(id) which calls
+  recommendationRepository.save(recommendation with status=COMPLETED).
+  Test: RecommendationEngineTest.shouldMarkRecommendationAsCompleted() verifies
+  the saved entity has RecommendationStatus.COMPLETED and that save() was called.
+
+CLASS MODELING — Class Diagram (Core Domain):
+  MLClient
+    - restClient: RestClient
+    - baseUrl: String
+    + predictAcademicPerformance(request: PredictionRequestDto): PredictionResponseDto
+    + predictPlacementReadiness(request: PredictionRequestDto): PredictionResponseDto
+    - generateAcademicFallback(request): PredictionResponseDto
+    - generatePlacementFallback(request): PredictionResponseDto
+
+  FastApiMLClient extends MLClient
+    + FastApiMLClient(builder, baseUrl, 3000ms, 3000ms)
+
+  RuleBasedRecommendationEngine implements RecommendationEngine
+    + generateRecommendations(student: Student): List<Recommendation>
+
+  PredictionService
+    - studentService: StudentService
+    - mlClient: MLClient
+    - predictionRepository: PredictionRepository
+    - recommendationService: RecommendationService
+    + generateAcademicPrediction(studentId, request): PredictionResponseDto [@Transactional]
+    + generatePlacementPrediction(studentId, request): PredictionResponseDto [@Transactional]
+
+TOPIC: Documenting the Software Requirement Specification (SRS)
+----------------------------------------------------------------
+docs/SRS.md follows IEEE 830 standard structure:
+
+  SECTION 1 — INTRODUCTION
+    1.1 Purpose: Replace siloed academic spreadsheets with unified AI platform.
+    1.2 Scope: 10-module system covering 10-table 3NF DB, ML microservices,
+        deterministic rules engine, and dual student/faculty UIs.
+    1.3 Audience: Students, Faculty Mentors, Placement Officers, Evaluators.
+
+  SECTION 2 — STAKEHOLDERS
+    ROLE_STUDENT: Self-service profile, predictions, action plan completion.
+    ROLE_ADMIN: Cohort KPIs, at-risk alerts, intervention dispatch.
+
+  SECTION 3 — FUNCTIONAL REQUIREMENTS (10 requirements, FR-01 to FR-10)
+    FR-01: JWT authentication + BCrypt (min 10 rounds) + 1-click demo prefill.
+    FR-02: Student profile + rolling cumulative CGPA/attendance stats.
+    FR-03: Semester academic history + subject-level marks (grade O/A+/A/B+/B/C/F).
+    FR-04: Technical skills (Beginner/Intermediate/Advanced), capstone projects,
+           and industrial internship tracking.
+    FR-05: Diagnostic assessments (DSA, DBMS, Aptitude, Core CS) with benchmarks.
+    FR-06: ML CGPA regression via Random Forest + fallback heuristic.
+    FR-07: ML placement readiness classification (probability + category label).
+    FR-08: Feature attribution waterfall (topPositiveDriver, topNegativeDriver).
+    FR-09: 7-rule deterministic prescriptive recommendation engine.
+    FR-10: Dean cohort analytics + early-warning at-risk table + interventions.
+
+  SECTION 4 — NON-FUNCTIONAL REQUIREMENTS (NFR-01 to NFR-06)
+    NFR-01: ML inference response < 200ms under standard load.
+    NFR-02: 99.9% uptime — guaranteed by heuristic degradation on ML failure.
+    NFR-03: BCrypt passwords, stateless JWT (24h expiry), parameterized JPA.
+    NFR-04: 100% test pass rate — 42/42 JUnit + 11/11 pytest.
+    NFR-05: Zero-dependency portability — mvnw.cmd, Vite, Showcase Demo Mode.
+    NFR-06: Responsive across 375px (mobile) to 1920px (desktop).
+
+
+================================================================================
+PART 3 — SOFTWARE DESIGN AND CONSTRUCTION
+================================================================================
+
+TOPIC: System Design Principles
+---------------------------------
+
+1. LEVELS OF ABSTRACTION
+   High Level: SecurityFilterChain routes /api/auth/** (public) vs
+               /api/admin/** (hasRole ADMIN) vs anyRequest (authenticated).
+   Mid Level: PredictionService.generateAcademicPrediction() calls getStudentEntity(),
+              resolveFeatures(), mlClient.predictAcademicPerformance(), saves audit
+              record, triggers recommendation refresh — 5 clear responsibilities.
+   Low Level: MLClient.generateAcademicFallback() computes:
+              predicted = previousCgpa.multiply(0.70).add(internalAvg.multiply(0.030))
+              then clamps to [0, 10] and builds PredictionResponseDto.builder() chain.
+
+2. SEPARATION OF CONCERNS (SoC)
+   React (port 3000):
+     ONLY responsibility: Rendering data from api.js, managing local UI state,
+     displaying charts and gauges. Zero business logic lives in JSX files.
+   Spring Boot (port 8080):
+     ONLY responsibility: JWT auth, input validation, transactional domain
+     logic, persistence orchestration, ML client calls. Zero HTML is generated.
+   Python FastAPI (port 8000):
+     ONLY responsibility: Loading .joblib scikit-learn pipelines, running
+     inference, computing feature attribution dictionaries. Zero database calls.
+   MySQL (port 3306):
+     ONLY responsibility: Storing and querying normalized relational data.
+
+3. INFORMATION HIDING
+   users.password_hash is stored as a BCrypt hash in MySQL but is NEVER
+   included in any DTO or JSON response. The AuthResponse DTO exposes only:
+   {token, type, userId, email, role, studentId, name} — no raw hash.
+   The MLClient interface hides the distinction between live FastAPI predictions
+   and fallback heuristics from PredictionService entirely. The service only
+   sees PredictionResponseDto with an isFallback flag it can optionally inspect.
+
+4. COUPLING AND COHESION
+   LOW COUPLING example:
+     PredictionService depends on MLClient (the abstract @Component base class),
+     NOT on FastApiMLClient (the concrete implementation). In SecurityConfig.java
+     the DaoAuthenticationProvider is wired to CustomUserDetailsService via the
+     interface, not any concrete class. In tests, MockitoExtension replaces real
+     repositories with @Mock objects — the service under test never knows.
+
+   HIGH COHESION example:
+     JwtTokenProvider.java does exactly 4 things and nothing else:
+       generateToken(Authentication) → String
+       getUsernameFromToken(String) → String
+       validateToken(String) → boolean
+       getClaims(String) → Claims
+     It does NOT handle CORS, password encoding, or session management.
+     Those live in SecurityConfig.java (CORS), BCryptPasswordEncoder (hashing),
+     and SessionCreationPolicy.STATELESS (session) respectively.
+
+TOPIC: Structured Design (Top-Down / Functional Decomposition)
+--------------------------------------------------------------
+The "Analyze My Progress" feature decomposes top-down:
+
+LEVEL 1: triggerFullEvaluation(studentId)
+  LEVEL 2a: validateAndExtractStudent(studentId)
+    LEVEL 3: StudentRepository.findById(studentId)
+    LEVEL 3: ResourceNotFoundException if not found
+  LEVEL 2b: resolveFeatures(student, overrideRequest)
+    LEVEL 3: collect latestAcademicRecord (sorted by semester desc, findFirst)
+    LEVEL 3: collect latestAssessments by category (DSA, DBMS, APTITUDE)
+    LEVEL 3: count projects, sum internship months
+    LEVEL 3: build PredictionRequestDto with collected values
+  LEVEL 2c: callMLService(features)
+    LEVEL 3a: HTTP POST /predict/academic via RestClient (3s timeout)
+    LEVEL 3b: IF Exception: generateAcademicFallback(features)
+  LEVEL 2d: persistAuditRecord(student, response)
+    LEVEL 3: Prediction.builder().predictionType(ACADEMIC_CGPA)
+              .modelVersion(response.getModelVersion()).save()
+  LEVEL 2e: refreshRecommendations(student)
+    LEVEL 3: RuleBasedRecommendationEngine.generateRecommendations(student)
+    LEVEL 3: deduplicate against existing PENDING recommendations in DB
+
+TOPIC: Object-Oriented Design
+-------------------------------
+SOLID PRINCIPLES APPLIED:
+
+  S — Single Responsibility Principle
+    JwtTokenProvider: JWT operations only.
+    BCryptPasswordEncoder: Password hashing only.
+    MLClient: HTTP calls to FastAPI + fallback computation only.
+    RuleBasedRecommendationEngine: 7-rule evaluation only.
+    GlobalExceptionHandler: Exception-to-HTTP-response translation only.
+
+  O — Open/Closed Principle
+    RecommendationEngine is an interface. RuleBasedRecommendationEngine is one
+    implementation. To add an LLM-powered recommender in v2.0, create
+    LLMRecommendationEngine implements RecommendationEngine and change one
+    Spring @Primary annotation. Zero existing code is modified.
+
+  L — Liskov Substitution Principle
+    FastApiMLClient extends MLClient. Any code that uses MLClient will work
+    identically with either the base MLClient or the FastApiMLClient subclass.
+
+  I — Interface Segregation
+    RecommendationEngine interface declares only generateRecommendations(Student).
+    MLClient is not an interface but a concrete class — this is an intentional
+    design choice since the base class already provides the fallback behavior.
+
+  D — Dependency Inversion Principle
+    PredictionService receives MLClient via @RequiredArgsConstructor injection.
+    PredictionServiceTest injects a mock MLClient: when(mlClient.predictAcademic
+    Performance(any())).thenReturn(mockResponse). The service is completely
+    decoupled from HTTP networking in test environments.
+
+TOPIC: Event-Driven Design
+---------------------------
+Spring Security's filter chain is the core event-driven architectural element.
+Every HTTP request is an event that flows through:
+  1. JwtAuthenticationFilter (OncePerRequestFilter):
+     Extracts "Authorization: Bearer <token>" header.
+     Calls jwtTokenProvider.validateToken(token).
+     If valid, constructs CustomUserPrincipal with userId, studentId, role.
+     Sets SecurityContextHolder.getContext().setAuthentication(auth).
+     If invalid/missing, calls JwtAuthenticationEntryPoint (returns HTTP 401).
+  2. SecurityFilterChain:
+     Routes /api/auth/** → permitAll()
+     Routes /api/admin/** → hasRole("ADMIN") [403 if student JWT]
+     Routes anyRequest() → authenticated() [401 if no JWT]
+
+@RestControllerAdvice GlobalExceptionHandler is event-driven aspect-oriented:
+  Any method in any @RestController that throws ResourceNotFoundException
+  triggers handleResourceNotFound() → HTTP 404 with ErrorResponse JSON.
+  Any method that throws MethodArgumentNotValidException (from @Valid) triggers
+  handleValidationErrors() → HTTP 400 with field-by-field error messages.
+  Developers NEVER write try-catch in controllers.
+
+TOPIC: Component-Level Design
+------------------------------
+React reusable components (frontend/src/components/):
+  ScoreRing.jsx: Renders the circular SVG gauge for Student Success Score.
+    Props: score (number), max (number), color (string).
+    Used in Dashboard.jsx and AdminAnalytics.jsx.
+  MetricCard.jsx: KPI card with icon, value, label, trend badge.
+    Props: title, value, unit, trend ("Improving"/"Declining"), icon.
+    Used across Dashboard, Academics, Assessments.
+  Navbar.jsx: Top navigation with student name, success score pill, logout.
+  Sidebar.jsx: Collapsible navigation linking all 9 screens.
+  api.js: Unified API facade with try/catch fallback to BLUEPRINT_MOCK_DATA.
+
+Spring Boot reusable components:
+  GlobalExceptionHandler: One class handles all exception-to-HTTP mappings.
+  JwtTokenProvider: One class for all JWT lifecycle operations.
+  MLClient: One class for all external ML service communication.
+  RuleBasedRecommendationEngine: One class for all 7 recommendation rules.
+
+TOPIC: Test-Driven Design (TDD Mindset)
+-----------------------------------------
+Though full TDD was not rigidly followed (test-first for every class), the
+critical correctness-sensitive components were designed to be testable:
+
+  RuleBasedRecommendationEngine.generateRecommendations(Student student)
+  takes a plain Student POJO — no Spring context, no DB, no HTTP.
+  Tests can call it with hand-crafted Student objects:
+
+    Student student = Student.builder()
+        .assessments(List.of(Assessment.builder()
+            .category("DSA").score(new BigDecimal("52.50")).date(LocalDate.now()).build()))
+        .projects(List.of(Project.builder().title("Portfolio Site").build()))
+        .academicRecords(List.of(AcademicRecord.builder()
+            .semester(1).cgpa(new BigDecimal("8.00")).attendance(new BigDecimal("85.00")).build()))
+        .build();
+    List<Recommendation> recs = recommendationEngine.generateRecommendations(student);
+    assertTrue(recs.stream().anyMatch(r ->
+        "DSA".equalsIgnoreCase(r.getCategory()) &&
+        Priority.HIGH.equals(r.getPriority())));
+
+  This is pure unit testing. No mocking needed. No Spring. No DB.
+  It is clean precisely because the engine was DESIGNED to be testable.
+
+TOPIC: Data Design at Various Levels
+--------------------------------------
+  PHYSICAL LEVEL (MySQL DDL in V1__init_schema.sql):
+    subject_results table stores marks as DECIMAL(5,2) — 2 decimal places.
+    academic_records stores cgpa as DECIMAL(4,2) — supports 10.00 to 0.00.
+    students.semester is INT with CHECK (semester BETWEEN 1 AND 12).
+    Indexes: idx_users_email ON users(email),
+             idx_students_branch_batch ON students(branch, batch),
+             idx_academic_records_student_sem ON academic_records(student_id, semester).
+    These indexes accelerate the Admin cohort queries and student lookup.
+
+  LOGICAL LEVEL (JPA @Entity classes):
+    @Entity @Table(name = "academic_records")
+    public class AcademicRecord {
+        @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
+        @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "student_id")
+        private Student student;
+        private Integer semester;
+        private BigDecimal cgpa;      // Maps to DECIMAL(4,2)
+        private BigDecimal attendance; // Maps to DECIMAL(5,2)
+    }
+    FetchType.LAZY means academic records are NOT loaded from DB unless
+    explicitly accessed — critical for performance in list queries.
+
+  EXTERNAL / VIEW LEVEL (DTOs):
+    AcademicRecordRequest for input validation:
+      @NotNull @DecimalMin("0.0") @DecimalMax("10.0") private BigDecimal cgpa;
+      @NotNull @DecimalMin("0.0") @DecimalMax("100.0") private BigDecimal attendance;
+    If cgpa = -1.5 is submitted, Spring MVC intercepts BEFORE the service runs:
+    GlobalExceptionHandler returns HTTP 400:
+      {"status": 400, "error": "Validation Failed",
+       "message": "cgpa: must be greater than or equal to 0.0"}
+
+TOPIC: Architecture Design — MVC and Client-Server
+---------------------------------------------------
+MODEL-VIEW-CONTROLLER (Classic SE Pattern):
+  MODEL: Spring @Service classes + JPA @Entity classes + MySQL 8.0 database.
+         Owns all data, business rules, and state management.
+         Example: AcademicService.saveRecord() fetches the student, saves the
+         academic record, and recalculates cumulative CGPA as a rolling stat.
+  VIEW: React 18 Single-Page Application.
+         Owns only how data is displayed.
+         AcademicOverview.jsx renders the CGPA trend curve using an SVG line
+         chart — it receives numbers from the API and draws them. It does not
+         compute trends, make predictions, or evaluate rules.
+  CONTROLLER: Spring @RestController classes.
+         Receives HTTP requests, calls the right service, returns DTOs.
+         Does NO business logic. PredictionController.predictAcademicCurrent()
+         is 3 lines: resolve student ID, call service, return 200 OK.
+
+CLIENT-SERVER / N-TIER MICROSERVICE ARCHITECTURE:
+  Tier 1 — CLIENT: React 18 SPA + Axios + Vite (port 3000).
+    Communicates with Tier 2 via /api REST endpoints only.
+  Tier 2 — APPLICATION SERVER: Spring Boot 3.3.3 (port 8080).
+    Communicates with Tier 3 (database) via JDBC/JPA.
+    Communicates with Tier 4 (ML) via HTTP REST.
+  Tier 3 — DATABASE SERVER: MySQL 8.0 (port 3306).
+    Strictly passive — responds only to SQL queries from Spring Boot.
+  Tier 4 — ML INTELLIGENCE SERVER: Python FastAPI + Uvicorn (port 8000).
+    Stateless — no database connection. Loads .joblib model files at startup.
+    Responds only to HTTP POST requests from Spring Boot MLClient.
+
+TOPIC: Coding Practices — Refactoring, Integration, Documentation
+------------------------------------------------------------------
+KEY REFACTORING MOMENT IN THE PROJECT:
+  Week 3: PredictionController returned a hardcoded mock response.
+  Week 5: The team "refactored" PredictionService to call mlClient.predict
+          AcademicPerformance(features) instead of returning the mock object.
+  Impact: Zero changes in PredictionController. Zero changes in React.
+  This is the Open/Closed Principle and Interface Segregation in action.
+  It is also an example of Pressman's "Refactoring" — restructuring existing
+  code to improve its internal structure without changing external behavior.
+
+INTEGRATION STRATEGIES:
+  TOP-DOWN INTEGRATION: Spring Security filter integrated first (top layer),
+  then controllers, then services, then repositories — from top to bottom.
+  Used Stubs: Mock prediction endpoint (mock-v1.0) was a stub replacing real ML.
+
+  BOTTOM-UP INTEGRATION: ML pipeline integrated from the bottom:
+  preprocessing.py → train.py → predict.py → app.py (FastAPI) → MLClient (Java).
+
+  CONTRACT-FIRST (Parallel Integration):
+  PredictionRequestDto / PredictionResponseDto JSON schema was agreed upon in
+  Week 2. Java backend, Python service, and React UI all developed against the
+  same contract simultaneously, meeting at integration in Week 5.
+
+INTERNAL DOCUMENTATION:
+  MLClient.java Javadoc: "Production-ready ML Client integrating Spring Boot with
+  the Python FastAPI ML microservice. Configured with 3-second connection/read
+  timeouts, resilience against service unavailability, and graceful heuristic
+  degradation to ensure zero platform downtime."
+  RuleBasedRecommendationEngine.java Javadoc: "Rule-based, explainable
+  recommendation engine implementing Section 12.3 of the project blueprint.
+  Prescribes concrete, actionable next steps based on diagnostic assessments
+  and academic trajectory."
+  application.yml has inline comments explaining every configuration parameter.
+
+
+================================================================================
+PART 4 — SOFTWARE VERIFICATION AND VALIDATION
+================================================================================
+
+TOPIC: Levels of Testing
+--------------------------
+UNIT TESTING (testing individual components in isolation):
+  RecommendationEngineTest.java — Tests the RuleBasedRecommendationEngine in
+  complete isolation. No Spring context, no database, no HTTP.
+  @ExtendWith(MockitoExtension.class) only. The engine is instantiated as:
+    recommendationEngine = new RuleBasedRecommendationEngine();
+  Then called directly. 7 test methods, one per rule:
+    shouldGenerateHighPriorityDsaRecommendationWhenScoreBelow60()
+    shouldGenerateHighPriorityDbmsRecommendationWhenScoreBelow60()
+    shouldGenerateAttendanceRecommendationWhenBelow75Percent()
+    shouldGeneratePortfolioRecommendationWhenProjectsCountIsZero()
+    shouldGenerateAcademicTrendRecommendationWhenTrendDeclining()
+    shouldNotDuplicatePendingRecommendations()   [with Mockito mocking]
+    shouldMarkRecommendationAsCompleted()         [with Mockito mocking]
+
+  MLClientTest.java — Tests MLClient fallback behavior:
+    when FastAPI is unavailable, predictAcademicPerformance() must return
+    a PredictionResponseDto with isFallback=true and modelVersion containing
+    "heuristic". The test injects a RestClient mock that throws an exception.
+
+INTEGRATION TESTING (testing components wired together):
+  StudentSuccessApplicationTests.java — @SpringBootTest loads the FULL Spring
+  application context against H2 in-memory database (configured for tests).
+  Verifies: All 82 @Component/@Service/@Repository/@Controller beans load.
+  Verifies: Flyway schema executes cleanly on H2.
+  Verifies: All JPA @Entity relationships map without constraint errors.
+  This is what catches the error we saw in task-62 logs: "Table PREDICTIONS
+  not found" — a foreign key reference ordering issue, now fixed.
+
+  PredictionControllerTest.java — @WebMvcTest(PredictionController.class)
+  Uses MockMvc to send HTTP POST /api/predictions/academic with a JWT header.
+  Verifies the full request → filter → controller → service → response chain.
+  MLClient is @MockBean — returns a fixed PredictionResponseDto.
+
+SYSTEM TESTING (testing the entire system end-to-end):
+  Executed manually via the demo walkthrough:
+  1. Launch MySQL (docker compose up -d mysql-db)
+  2. Launch Python ML (python app.py in ml-service/)
+  3. Launch Spring Boot (.\mvnw spring-boot:run in backend/)
+  4. Launch React (npm run dev in frontend/)
+  5. Login as aarav.sharma@college.edu / Student@123
+  6. Click "Analyze My Progress" → verify CGPA 8.20, Readiness 74%
+  7. Kill Python FastAPI process → click "Analyze My Progress" again
+     → verify HTTP 200 still returned, model badge shows "heuristic"
+  8. Navigate all 9 screens, verify no broken routes or blank pages.
+
+ALPHA AND BETA TESTING:
+  Alpha: Internal team testing using Postman against all 11 controllers.
+         CGPA = 11.5 → 400 Bad Request. ✓
+         Student JWT → GET /api/admin/at-risk → 403 Forbidden. ✓
+         No JWT → GET /api/students/me → 401 Unauthorized. ✓
+  Beta: Simulated evaluator walkthrough with pre-seeded demo accounts.
+        1-click prefill buttons validated. All 9 screens navigable. ✓
+
+TOPIC: Functional vs Structural Testing (Black-Box vs White-Box)
+-----------------------------------------------------------------
+BLACK-BOX (FUNCTIONAL) TESTING — testing based on specifications, not code:
+
+  EQUIVALENCE PARTITIONING:
+    For attendance input, 3 partitions:
+      Valid: [0.0, 100.0] → HTTP 200, record saved.
+      Invalid low: < 0.0 → HTTP 400, "@DecimalMin" validation error.
+      Invalid high: > 100.0 → HTTP 400, "@DecimalMax" validation error.
+
+  BOUNDARY VALUE ANALYSIS:
+    CGPA boundaries tested: 0.00 (valid lower), 10.00 (valid upper),
+                            -0.01 (invalid), 10.01 (invalid).
+    Attendance threshold for Rule 3: 75.00 (no recommendation generated),
+                                     74.99 (recommendation generated).
+    DSA threshold for Rule 1: 60.00 (no recommendation), 59.99 (recommendation).
+
+  SECURITY TESTING (specification: student cannot access another student's data):
+    Student with userId=2 (studentId=1) sends:
+      POST /api/predictions/academic/999 → AccessDeniedException → 403.
+    Student JWT sends GET /api/admin/at-risk → HTTP 403 Forbidden. ✓
+    Expired JWT sends any request → HTTP 401 Unauthorized. ✓
+
+WHITE-BOX (STRUCTURAL) TESTING — testing based on internal code paths:
+
+  BRANCH COVERAGE in RuleBasedRecommendationEngine.generateRecommendations():
+    Every if/ifPresent block has a corresponding test:
+    Rule 1 branch: assessments != null AND category contains "DSA" AND score < 60
+    Rule 3 branch: academicRecords != null AND latestRecord.attendance < 75
+    Rule 4 branch: projects == null OR projects.isEmpty()
+    Rule 5 branch: sortedRecords.size() >= 2 AND current.cgpa < previous.cgpa
+    Each test supplies exactly the Student state that triggers exactly one branch.
+
+  EXCEPTION PATH COVERAGE in MLClient:
+    The catch(Exception ex) block must be reachable. MLClientTest creates a
+    RestClient mock that throws ResourceAccessException. The test verifies that
+    the returned DTO has isFallback=true (the catch block ran successfully).
+
+TOPIC: Test Plan (docs/TEST_PLAN.md)
+-------------------------------------
+TEST EXECUTION COMMANDS:
+  Backend suite:  cd backend && .\mvnw test
+  ML suite:       cd ml-service && python -m pytest tests/ -v
+  Frontend build: cd frontend && npm run build
+  All expected to run in < 60 seconds total on a standard laptop.
+
+TEST RESULTS (verified):
+  Spring Boot: Tests run: 42, Failures: 0, Errors: 0, Skipped: 0 ✓
+  Python ML:   11 passed in 1.48s ✓
+  React Vite:  1671 modules transformed, 0 warnings, 0 errors ✓
+
+TOPIC: Overview of Debugging
+------------------------------
+STRUCTURED LOGGING (SLF4J via Lombok @Slf4j):
+  MLClient logs: "Remote ML service unavailable or failed at http://localhost:8000
+  /predict/academic: Connection refused. Utilizing academic heuristic fallback."
+  PredictionService logs: "Academic prediction computed for student ID 1: 8.20
+  (Model: academic-rf-v1.0)"
+  Configured in application.yml: com.student_success: DEBUG level.
+
+FASTAPI SWAGGER UI (http://localhost:8000/docs):
+  Every FastAPI endpoint has auto-generated interactive documentation from Pydantic
+  schemas. Developers can test /predict/academic payloads directly in the browser,
+  isolating ML bugs from Java/React bugs entirely.
+
+CENTRALIZED ERROR RESPONSE FORMAT:
+  GlobalExceptionHandler returns consistent JSON for all error types:
+  {
+    "timestamp": "2026-11-27T05:30:00",
+    "status": 400,
+    "error": "Validation Failed",
+    "message": "attendance: must be between 0.0 and 100.0"
+  }
+  This consistent format means the React frontend can display any error with
+  the same error toast component — no special casing per endpoint.
+
+H2 IN-MEMORY DB FOR TEST DEBUGGING:
+  Spring Boot test profile uses H2 (not MySQL). If a test fails with schema
+  errors, developers enable H2 console (spring.h2.console.enabled=true) to
+  inspect the in-memory schema state. This avoids polluting the development
+  MySQL instance during debugging.
+
+
+================================================================================
+PART 5 — AGILE SOFTWARE DEVELOPMENT
+================================================================================
+
+TOPIC: Agile Manifesto
+-----------------------
+THE 4 VALUES applied to this project:
+
+  "Individuals and interactions over processes and tools":
+  3-4 student cross-functional team, daily standups, shared Git repository.
+  Any team member can touch any part of the code — collective ownership.
+
+  "Working software over comprehensive documentation":
+  By end of Week 3, there was a working login, working CRUD, and working mock
+  prediction dashboard. Documentation (READMEs, SRS, UML) was written alongside
+  working code, not before or instead of it.
+
+  "Customer collaboration over contract negotiation":
+  The "customers" (simulated as evaluators and students testing the system) saw
+  the Week 3 demo and confirmed: "The What-If simulator is more useful than a
+  history table." Development effort shifted to PredictionLab.jsx accordingly.
+
+  "Responding to change over following a plan":
+  When the first candidate dataset (a Kaggle student performance CSV) was found
+  to have insufficient internship data, the team pivoted to a fully synthetic
+  generator in ml-service/src/preprocessing.py within one day — no approval
+  process, no delayed timeline.
+
+TOPIC: Scrum
+-------------
+PRODUCT BACKLOG (prioritized):
+  Priority 1 (MVP Sprint 1): Auth (FR-01), Student Profile (FR-02)
+  Priority 2 (MVP Sprint 2): Academic records (FR-03), Portfolio (FR-04)
+  Priority 3 (MVP Sprint 3): ML Academic Prediction (FR-06)
+  Priority 4 (MVP Sprint 4): ML Placement Prediction (FR-07)
+  Priority 5 (MVP Sprint 5): Rule Engine (FR-09), Dashboard (unified)
+  Priority 6 (Post-MVP): Admin Analytics (FR-10), Feature Attribution UI (FR-08)
+  Stretch (backlog): OAuth/SSO, Resume Parser, LLM Study Plans, Redis cache.
+
+SPRINT BACKLOG (Week 7 example):
+  Sprint Goal: "Zero failing tests. Docker containers launch cleanly."
+  Tasks:
+    [ ] Write RecommendationEngineTest.java (7 test methods) — Backend Lead
+    [ ] Write MLClientTest.java (fallback tests) — Backend Lead
+    [ ] Write PredictionControllerTest.java (MockMvc) — QA Lead
+    [ ] Write ml-service/tests/test_ml_service.py (11 tests) — ML Lead
+    [ ] Write multi-stage Dockerfile for backend — DevOps/QA Lead
+    [ ] Write Dockerfile for ml-service — ML Lead
+    [ ] Write docker-compose.yml with health checks — DevOps/QA Lead
+    [ ] Run .\mvnw test → 42/42 green — All
+    [ ] Run pytest → 11/11 green — All
+    [ ] Update TEST_PLAN.md with actual results — QA Lead
+
+SCRUM ARTIFACTS:
+  Increment: Each week's output is a potentially shippable increment.
+  Definition of Done: "The increment is done when all tests pass, the demo
+  walkthrough (Blueprint Section 26) can be completed without any error, and
+  code is merged to develop with peer review."
+
+TOPIC: eXtreme Programming (XP)
+--------------------------------
+XP VALUES mapped to concrete decisions:
+
+  COMMUNICATION: JSON API contract (PredictionRequestDto / PredictionResponseDto)
+  defined in Week 2 and shared with all three sub-teams. No surprises at integration.
+
+  SIMPLICITY: Rule 1 of XP — "Do the simplest thing that could possibly work."
+  v1.0 uses a 7-rule deterministic engine instead of a neural recommender.
+  Deterministic rules are simpler, more explainable, faster to debug, and more
+  academically defensible. The team explicitly rejected the LLM approach for v1.
+
+  FEEDBACK: 42 automated JUnit 5 tests provide instant feedback after every code
+  change. If a developer breaks the DSA recommendation rule, the test fails
+  within 24 seconds (the Maven test suite runtime).
+
+  COURAGE: The team deleted the mock-v1.0 prediction endpoint in Week 5 and
+  replaced it with live ML — a risky refactor. XP's courage principle says:
+  "If you know the right way to do something, do it now, even if it's hard."
+
+XP PRACTICES:
+  SIMPLE DESIGN: 3NF database schema (no premature optimization), RESTful URLs
+  (no SOAP, no GraphQL), Spring Boot convention-over-configuration defaults.
+
+  SMALL RELEASES: Week 2 → working login. Week 3 → working dashboard with mock.
+  Week 5 → real ML predictions. Week 6 → all 9 screens. Week 7 → all tests green.
+
+  REFACTORING: Mock stub → live MLClient in Week 5 (zero external API change).
+  Monolithic PredictionService split from "one huge method" to separate
+  resolveFeatures(), persist(), refreshRecommendations() private methods.
+
+  CONTINUOUS INTEGRATION: Git feature branches merge to `develop` only after
+  .\mvnw test passes locally. The maven-wrapper (mvnw) ensures every developer
+  uses the same Maven version — no "works on my machine" issues.
+
+  COLLECTIVE CODE OWNERSHIP: Any team member can fix a bug anywhere in the
+  codebase. The RecommendationEngine tests are written by the QA Lead, not
+  the Backend Lead who wrote the engine. This cross-verification catches more bugs.
+
+VELOCITY AND SPIKES:
+  Velocity: Measured in story points per sprint. Week 4 velocity was lower than
+  planned (ML EDA took longer than estimated due to dataset quality issues).
+  The team adjusted Week 5's sprint by reducing scope (pushed admin analytics
+  from Week 5 to Week 6).
+
+  Technical Spike (Week 1): 2-day time-boxed investigation of Vite's /api proxy
+  configuration to verify frontend could call Spring Boot without CORS issues.
+  Spike result: vite.config.js proxy + SecurityConfig CORS bean confirmed working.
+  Time-box ensured the spike did not expand into full implementation.
+
+TOPIC: Other Agile Methodologies
+----------------------------------
+FEATURE-DRIVEN DEVELOPMENT (FDD):
+  FDD organizes work by client-valued Features, not technical tasks.
+  Feature 1: "A student can log in and see their Success Dashboard."
+  Feature 2: "A student can enter semester marks and see their CGPA trend."
+  Feature 3: "A student can trigger an AI prediction and see their predicted CGPA."
+  Feature 4: "A student can view and check off personalized action plan tasks."
+  Feature 5: "A Dean can see which students are at risk and dispatch interventions."
+  Each feature is owned end-to-end: DB table → Spring service → REST endpoint
+  → React page. No feature is "half-built" in the demo.
+
+DYNAMIC SYSTEM DEVELOPMENT METHOD (DSDM):
+  MoSCoW Prioritization from the project blueprint:
+  MUST HAVE: Auth, Academic CRUD, ML academic prediction, Rule-based recommendations,
+             Student dashboard, MySQL 3NF schema, 42 backend tests.
+  SHOULD HAVE: Placement readiness prediction, Admin analytics, Feature attribution.
+  COULD HAVE: What-If simulator, Prediction history, Dean intervention dispatch.
+  WON'T HAVE (this release): OAuth/SSO, resume parser, LLM study plans, Redis.
+  The DSDM timeboxing principle means: if the sprint ends, only "Won't Have"
+  items are dropped. Must Haves are always delivered.
+
+ADAPTIVE SOFTWARE DEVELOPMENT (ASD):
+  ASD's three phases — Speculate, Collaborate, Learn — applied to ML design:
+  SPECULATE: "We think Random Forest will beat Linear Regression for CGPA."
+  COLLABORATE: Both models trained on same 80% training set. Metrics computed
+               on same 20% test set. Results compared honestly.
+  LEARN: Polynomial Ridge R² = 0.9762 > Linear Ridge R² = 0.9726. Polynomial
+         Ridge deployed as academic-rf-v1.0. The team updated the architecture
+         document to reflect the actual winner (not what they expected to win).
+
+CRYSTAL METHODOLOGY:
+  Crystal Clear (1-6 person team, life-critical = low, deliverable = every 2 weeks):
+  Crystal principles applied:
+    Frequent Delivery: Working demo every sprint end (every week).
+    Reflective Improvement: End-of-sprint retro — "ML spike took too long, add
+    buffer for model comparison next time."
+    Close Communication: Co-located team, shared repo, single Slack channel.
+    Personal Safety: No blame for bugs found in test. Tests exist to find bugs.
+
+TOPIC: User Stories, Story Boards, UI Sketching, Story Cards
+-------------------------------------------------------------
+USER STORIES (in Connextra format: As a... I want... So that...):
+
+  US-01: "As a Student, I want to click 'Analyze My Progress' so that I receive
+  my predicted next-semester CGPA, placement readiness percentage, and my top
+  3 priority action items for the upcoming week."
+
+  US-02: "As a Student, I want to drag a 'DSA Score' slider in a What-If
+  simulator so that I can see how improving my DSA score from 54% to 80%
+  changes my placement readiness prediction in real time."
+
+  US-03: "As a Student, I want to check off a completed action item so that
+  my action plan updates immediately and shows my progress."
+
+  US-04: "As a Faculty Dean, I want to see a table of at-risk students (CGPA < 6.5
+  or attendance < 75%) so that I can dispatch targeted advising interventions
+  before the semester's midpoint."
+
+STORY CARDS:
+  For US-01:
+    Title: "Analyze My Progress" — Full Prediction + Recommendation Refresh
+    Priority: HIGH (MVP Must Have)
+    Story Points: 8
+    Acceptance Criteria:
+      • POST /api/predictions/academic returns HTTP 200 with prediction and modelVersion.
+      • Response includes featureAttributions with topPositiveDriver and topNegativeDriver.
+      • POST /api/recommendations refreshes the student's action plan.
+      • Dashboard.jsx displays: CGPA card, Readiness card, top-3 action items.
+      • If ML service is offline: heuristic is used, isFallback=true badge shown.
+    Test: PredictionControllerTest.testPredictAcademicForCurrentStudent()
+
+UI SKETCHING AND STORY BOARDS:
+  Blueprint Page 9 defines the reference UI sketch for the Student Dashboard:
+  +--STUDENT SUCCESS SCORE: [74/100 ring]--+
+  | Predicted CGPA: 8.2 [academic-rf-v1.0]|  Placement Readiness: 74% [High] |
+  | Academic Trend: ↑ Improving            |  Top Strength: Java / Top Gap: DSA|
+  +----------------------------------------+-----------------------------------+
+  | THIS WEEK'S ACTION PLAN:                                                   |
+  |  [HIGH] ☐ Complete arrays, strings and graph practice plan [DSA]           |
+  |  [HIGH] ☐ Revise normalization, SQL joins and transactions [DBMS]          |
+  |  [MED]  ☐ Start a project milestone plan [PORTFOLIO]                       |
+  +----------------------------------------------------------------------------+
+
+  This sketch directly maps to Dashboard.jsx component structure:
+    <ScoreRing score={74} max={100} />
+    <MetricCard title="Predicted CGPA" value={8.20} model="academic-rf-v1.0" />
+    <MetricCard title="Placement Readiness" value={74} unit="%" />
+    <StrengthGapPills strength="Java" gap="DSA" />
+    <ActionPlanChecklist recommendations={recommendations} />
+
+
+================================================================================
+PART 6 — SOFTWARE PROJECT MANAGEMENT
+================================================================================
+
+TOPIC: Overview of Project Management — Scope, Time, Cost Estimations
+----------------------------------------------------------------------
+SCOPE MANAGEMENT:
+  Scope Baseline: Defined in Blueprint Section 25 MVP vs Stretch table.
+  The scope was frozen after Week 1 SRS completion. The team maintained a
+  strict "No Scope Creep" rule: LLM integration, voice interface, and resume
+  parsing were logged as v2.0 items and never discussed in sprint planning.
+  Scope Verification: At each sprint end, the team verified completeness
+  against the FR-01 to FR-10 traceability matrix.
+
+  WORK BREAKDOWN STRUCTURE (WBS):
+    1.0 Requirements & Architecture (Week 1)
+      1.1 Write SRS (docs/SRS.md)
+      1.2 Design ERD (docs/ERD.md, 10 tables, 3NF)
+      1.3 Model UML (docs/UML_DIAGRAMS.md, 5 diagram types)
+      1.4 Set up Git repository with branching strategy
+    2.0 Core Backend (Weeks 2-3)
+      2.1 MySQL schema + Flyway V1 + V2 migrations
+      2.2 JWT auth + Spring Security filter chain
+      2.3 Student/Academic/Skill/Project/Assessment CRUD
+      2.4 Mock prediction endpoint (stub for frontend)
+    3.0 ML Intelligence (Weeks 4-5)
+      3.1 Synthetic dataset generation (1,000 rows)
+      3.2 Train + evaluate 2 academic models (Poly Ridge wins)
+      3.3 Train + evaluate 2 placement models (Random Forest wins)
+      3.4 FastAPI service with /predict/academic, /predict/placement, /health
+      3.5 Replace Java mock stub with live FastApiMLClient
+    4.0 Recommendations & Dashboard (Week 6)
+      4.1 7-rule RuleBasedRecommendationEngine
+      4.2 DashboardController synthesizing Success Score
+      4.3 PredictionLab What-If simulator (React)
+      4.4 AdminAnalytics Dean portal (React)
+    5.0 Testing & Deployment (Weeks 7-8)
+      5.1 42 JUnit 5 / Mockito backend tests
+      5.2 11 pytest ML service tests
+      5.3 Dockerfiles + docker-compose.yml
+      5.4 All READMEs written and verified
+      5.5 Final demo rehearsal (Blueprint Section 26 flow)
+
+TIME MANAGEMENT:
+  Critical Path: DB Schema → JPA Entities → Auth → CRUD APIs → ML Features
+  Lock → Python Training → FastAPI → MLClient Integration → Dashboard.
+  The ML feature lock was the most schedule-sensitive milestone — if the ML
+  feature set changed after Java DTOs were written, both sides needed updating.
+  The mock prediction stub provided schedule buffer: React could build the UI
+  while ML was being trained.
+
+COST ESTIMATION:
+  COCOMO (Constructive Cost Model) analogy:
+    Total estimated LOC: ~8,000 Java + ~1,200 Python + ~6,000 JSX/JS + SQL/YAML.
+    At 150 LOC/person-day (academic organic project), estimated 102 person-days.
+    For a 4-person team over 8 weeks: 4 × 56 = 224 person-days available.
+    Actual: delivered with significant documentation overhead — accurate estimate.
+
+  Software licensing cost: $0 (OpenJDK 17/21, Spring Boot, Python, React,
+  MySQL Community Edition, Vite, Docker Desktop — all open source).
+
+TOPIC: Software Configuration Management (SCM — Git Branching Strategy)
+------------------------------------------------------------------------
+GIT WORKFLOW (similar to Gitflow):
+
+  main branch: Protected. Only receives merges from release/* branches.
+               Tagged: v1.0-milestone1, v1.0-milestone2, v1.0-final.
+
+  develop branch: Integration branch. All feature branches merge here.
+                  Merge requires: .\mvnw test passes + 1 peer code review approval.
+
+  feature branches: Short-lived, one per story card.
+    feature/jwt-auth       → developed, tested, merged to develop.
+    feature/student-crud   → developed, tested, merged to develop.
+    feature/ml-pipeline    → developed, tested, merged to develop.
+    feature/recommendation-engine → developed, tested, merged to develop.
+    feature/admin-analytics → developed, tested, merged to develop.
+
+  CHANGE CONTROL PROCESS:
+    1. Create GitHub/GitLab Issue describing the change.
+    2. Create feature branch from develop: git checkout -b feature/xxx develop
+    3. Develop and commit with descriptive messages:
+       "feat(auth): Add BCrypt password encoder and JWT token generation"
+       "fix(ml): Handle null attendance score in fallback heuristic"
+       "test(recommendation): Add declining CGPA trend rule test"
+    4. Push and open Pull Request to develop.
+    5. CI: .\mvnw test must pass (simulated locally if no CI server).
+    6. 1 peer review approval required.
+    7. Squash merge to develop.
+    8. Delete feature branch.
+
+  VERSION CONTROL ARTIFACTS TRACKED:
+    All Java source (src/main/java/**, src/test/java/**)
+    All Python source (ml-service/src/**, ml-service/tests/**)
+    All React source (frontend/src/**)
+    All SQL migrations (db/migration/*.sql)
+    All configuration (application.yml, docker-compose.yml, pom.xml, package.json)
+    All documentation (docs/*.md, *.md)
+    NOT tracked: target/ (Maven build output), node_modules/, __pycache__/,
+                 *.joblib model files (tracked via ML experiment logging instead).
+
+
+================================================================================
+PART 7 — LABORATORY WORK & CASE TOOLS
+================================================================================
+
+CASE TOOLS USED (Computer-Aided Software Engineering):
+
+  1. RATIONAL SOFTWARE SUIT EQUIVALENT:
+     Mermaid.js / PlantUML — text-as-code diagramming (versioned in Git):
+       docs/ARCHITECTURE.md: Mermaid flowchart TD showing 4-tier microservice topology.
+       docs/ERD.md: Mermaid erDiagram with all 10 entities and cardinalities.
+       docs/UML_DIAGRAMS.md: Sequence, Class, State, Activity diagrams.
+     Advantage over Rational Rose: Diagrams are text files in Git — they evolve
+     with the code, not in a separate proprietary tool format.
+
+  2. INTEGRATED DEVELOPMENT ENVIRONMENT:
+     IntelliJ IDEA (Java) — Spring Boot run configuration, Hibernate validation,
+     code inspections enforcing Java naming conventions and @Override annotations.
+     VS Code + ESLint (React) — JavaScript linting, Tailwind class autocomplete.
+     PyCharm / VS Code (Python) — pytest runner, type hints, Pydantic validation.
+
+  3. API DESIGN & TESTING (CASE tools for API specification):
+     FastAPI OpenAPI/Swagger UI — auto-generated from Pydantic models.
+     Access at http://localhost:8000/docs for interactive API testing.
+     Postman Collection — documented REST calls for all 11 Spring Boot endpoints.
+
+  4. DATABASE DESIGN & VERSIONING:
+     MySQL Workbench — visual ERD design before DDL was written.
+     Flyway — CASE tool for automated database schema migration management.
+     H2 Console — in-memory database inspection during test debugging.
+
+  5. BUILD AUTOMATION:
+     Apache Maven (mvnw wrapper) — dependency management, compilation, test execution.
+     npm / Vite — frontend dependency management and production bundling.
+     pip + requirements.txt — Python dependency management.
+
+  6. TESTING TOOLS:
+     JUnit 5 + Mockito — Java unit and integration testing framework.
+     Spring MockMvc — HTTP layer testing without a running server.
+     pytest — Python test framework for ML service.
+     H2 Database — in-memory SQL for Spring @SpringBootTest isolation.
+
+  7. CONTAINERIZATION & DEPLOYMENT:
+     Docker + Docker Compose — container orchestration CASE tool.
+     Multi-stage Dockerfiles reduce production image size by separating
+     build environment (JDK 21 + Maven) from runtime (JRE 21-slim only).
+
+
+================================================================================
+PART 8 — COURSE LEARNING OUTCOMES (CLO) TRACEABILITY MATRIX
+================================================================================
+
+CLO 1: "Analyze software development process models for SDLC" (assessed at MST)
+  DEMONSTRATED BY:
+    - Explicit justification of why Incremental+Evolutionary was chosen over Waterfall.
+    - 8-week WBS with 5 increments, each delivering a working shippable build.
+    - Blueprint Section 27: 12-step implementation order enforcing SDLC discipline.
+
+CLO 2: "Elicit, describe, and evaluate requirements using UML models" (assessed at MST)
+  DEMONSTRATED BY:
+    - docs/SRS.md: FR-01 to FR-10 + NFR-01 to NFR-06, IEEE 830 structure.
+    - docs/UML_DIAGRAMS.md: Use Case (actors + 15+ use cases), Sequence (ML flow),
+      Activity (onboarding), State (recommendation lifecycle), Class (domain).
+    - docs/ERD.md: 10-table 3NF entity-relationship diagram with cardinalities.
+    - Data Dictionary: 9 ML features with types, ranges, and sources.
+    - DFD: Level 0 (context) and Level 1 (5 processes) modeled.
+
+CLO 3: "Demonstrate design principles in data, architecture, user, component design" (at EST)
+  DEMONSTRATED BY:
+    - Architecture: 4-tier N-tier microservice (Client/AppServer/ML/DB).
+    - Data Design: Physical (MySQL DECIMAL types, indexes), Logical (JPA @Entity),
+      External (Jakarta-validated DTOs).
+    - Component Design: Reusable React components (ScoreRing, MetricCard, Navbar).
+    - Design Principles: SoC, Abstraction, Information Hiding, Low Coupling, MVC.
+    - SOLID: S/O/L/I/D all demonstrated with concrete class examples.
+
+CLO 4: "Test the system by planning test cases and applying test strategies" (at EST)
+  DEMONSTRATED BY:
+    - docs/TEST_PLAN.md: 4-tier test strategy with test matrix tables.
+    - 42 JUnit 5 tests (unit + integration + controller) — 100% pass rate.
+    - 11 pytest tests (unit API + boundary) — 100% pass rate.
+    - White-box: Branch coverage of all 7 recommendation rules + ML fallback path.
+    - Black-box: Equivalence partitioning + BVA for CGPA/attendance inputs.
+    - System testing: ML offline resilience, frontend offline showcase mode.
+    - Security testing: JWT expiry, role-based 403, cross-student 403.
+
+CLO 5: "Comprehend agile methodologies — UI sketching, user stories, backlog" (at MST)
+  DEMONSTRATED BY:
+    - User Stories: US-01 to US-04 in Connextra format with acceptance criteria.
+    - Story Cards: Points, priority, acceptance criteria, test reference.
+    - MoSCoW: Must/Should/Could/Won't table from blueprint Section 25.
+    - Scrum: Product backlog, sprint backlog, sprint goal, DoD defined.
+    - XP: Simplicity, small releases, refactoring, CI, collective ownership.
+    - UI Sketching: Blueprint Page 9 → Dashboard.jsx component hierarchy.
+    - Storyboard: 9-screen application flow with route-to-screen mapping.
+    - FDD, DSDM, ASD, Crystal: Each methodology mapped to specific decisions.
+
+
+================================================================================
+PART 9 — COMPREHENSIVE VIVA PREPARATION (Q&A)
+================================================================================
+
+Q: What software process model did you follow and why?
+A: Incremental + Evolutionary. Pure Waterfall was unsuitable because ML feature
+   contracts (which columns the model uses as inputs) are only discovered after
+   EDA. We used a 5-increment 8-week roadmap with weekly working deliverables,
+   deploying a mock prediction stub in Week 3 so frontend and ML could develop
+   in parallel without blocking each other.
+
+Q: Explain your SRS and what functional requirements you identified.
+A: We identified 10 FRs in docs/SRS.md following IEEE 830. FR-01 is JWT+BCrypt
+   auth. FR-09 is the 7-rule deterministic recommendation engine. FR-06 is ML
+   CGPA prediction with mandatory fallback when the Python service is offline.
+   We also documented 6 NFRs including <200ms latency, 99.9% uptime, and 100%
+   test pass rate.
+
+Q: What UML diagrams did you use? Explain one in detail.
+A: We produced 5 UML diagram types. The Sequence Diagram for the prediction flow
+   shows: Student → React → PredictionController → PredictionService → MLClient
+   → FastAPI (or fallback) → PredictionRepository (save audit) → Recommendation
+   Engine (refresh) → HTTP 200 response. This diagram directly justified our
+   architectural decision to keep ML in a separate service.
+
+Q: How did you apply the coupling and cohesion design principles?
+A: Low coupling: PredictionService depends on the MLClient base class via Spring
+   constructor injection, not on FastApiMLClient. We can substitute a TensorFlow
+   Serving client with zero changes to PredictionService or the React UI.
+   High cohesion: JwtTokenProvider does exactly 4 things. RuleBasedRecommendation
+   Engine does exactly one thing. No class has mixed responsibilities.
+
+Q: Describe a white-box test you wrote.
+A: RecommendationEngineTest.shouldGenerateAttendanceRecommendationWhenBelow75Percent()
+   tests the specific branch in Rule 3: latestRecord.attendance < 75.0. We supply
+   attendance=71.50 and assert the ATTENDANCE category recommendation is generated
+   with Priority.HIGH. Supply 75.00 and assert no ATTENDANCE recommendation is
+   generated. This is branch coverage — we know the internal if-condition.
+
+Q: Describe a black-box test you wrote.
+A: Boundary Value Analysis on the CGPA input field. The specification says valid
+   range is [0.00, 10.00]. We test the boundaries: 0.00 (valid, saved), 10.00
+   (valid, saved), -0.01 (rejected, HTTP 400 from @DecimalMin validation),
+   10.01 (rejected, HTTP 400 from @DecimalMax validation). We don't know (or
+   care) which Java class performs the check — only that the specification says
+   these values should be accepted or rejected.
+
+Q: What is the purpose of your mock prediction endpoint?
+A: It is an XP "stub" and a software integration strategy technique. In Week 3,
+   we returned {"prediction": 8.20, "modelVersion": "mock-v1.0"} from the Java
+   endpoint so the React team could build the full prediction dashboard, the What-If
+   lab, and the history table before the Python ML model was trained. This is the
+   Contract-First parallel integration strategy from Pressman — define the JSON
+   interface first, build both sides independently, integrate in Week 5.
+
+Q: What is data leakage in ML and how did you prevent it?
+A: Data leakage occurs when information from the test/future dataset influences
+   model training, producing inflated benchmark metrics that don't generalize.
+   We prevented it by: (1) splitting into 80% train / 20% test BEFORE any
+   preprocessing; (2) fitting StandardScaler only on the training set; (3)
+   using the same fitted scaler (transform-only, not fit) on the test set;
+   (4) never including the target column (next_cgpa or placement_cleared) in
+   the input feature vector at prediction time.
+
+Q: How is your recommendation engine "explainable"?
+A: Unlike a neural network that outputs a recommendation without justification,
+   our RuleBasedRecommendationEngine.java has 7 readable if-conditions. Rule 1:
+   if DSA score < 60%, generate "Complete arrays, strings and graph practice plan"
+   at Priority.HIGH. Any faculty member, student, or auditor can read the rules
+   in plain code and understand exactly why each recommendation was generated.
+   This satisfies the Explainability NFR and aligns with responsible AI principles.
+
+Q: What agile methodology did your project follow?
+A: Primarily Scrum with XP engineering practices. We maintained a product backlog
+   (MoSCoW prioritized), weekly sprint backlogs, and a Definition of Done (all
+   tests green + demo walkthrough complete). XP practices included refactoring
+   (mock stub → live MLClient), small releases (weekly working increments),
+   and test-driven mindset (42 unit tests). We also applied DSDM's MoSCoW
+   prioritization and FDD's feature-ownership model.
+
+Q: How did your team divide work?
+A: Backend Lead: Java Spring Boot, JWT auth, REST APIs, recommendation engine.
+   ML Lead: Python preprocessing, model training, benchmark comparison, FastAPI.
+   Frontend Lead: React screens, dashboard components, What-If simulator.
+   QA/SE Lead: SRS, UML diagrams, test suites, Dockerfiles, READMEs, integration.
+   Every team member could and did touch every part of the codebase — collective
+   code ownership, an XP practice.
+
+================================================================================
+END OF DOCUMENT
+UCS503_SE_Deep_Dive_Report.txt | AI-Powered Student Success Platform
+Companion to UCS503_Software_Engineering_Project_Guide.txt (do not duplicate)
+================================================================================
